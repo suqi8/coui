@@ -297,8 +297,8 @@ object COUIMaterialEffect {
             weight = if (isCapsule) 1f else 2f,
             isCapsule = isCapsule,
             params = params,
-            edgeAlphaGain = TopBarEdgeAlphaGain,
-            edgeAngleOffset = TopBarEdgeAngleOffset,
+            edgeAlphaGain = TOP_BAR_EDGE_ALPHA_GAIN,
+            edgeAngleOffset = TOP_BAR_EDGE_ANGLE_OFFSET,
         )
     }
 
@@ -311,15 +311,15 @@ object COUIMaterialEffect {
      * (near line, 0.7 x 0.2), which both fit an edge alpha of 0.2 x 4. At the plain 0.2 the rim
      * stayed within 1-3 levels of the fill and the button read as a flat disc.
      */
-    private const val TopBarEdgeAlphaGain = 4f
+    private const val TOP_BAR_EDGE_ALPHA_GAIN = 4f
 
     /**
      * Half a turn added to the edge-light angle of the top-bar stroke: on the device the stronger
      * (far) line lies along the top of the button and the weaker (near) one along the bottom, the
      * other way round from the AGSL drawable mapping [ShadowEdgeShader] follows (same screenshot as
-     * [TopBarEdgeAlphaGain]).
+     * [TOP_BAR_EDGE_ALPHA_GAIN]).
      */
-    private const val TopBarEdgeAngleOffset = 0.5f
+    private const val TOP_BAR_EDGE_ANGLE_OFFSET = 0.5f
 
     /**
      * Feeds [ShadowEdgeShader] a stroke effect of [params] on a [width] x [height] pixel shape:
