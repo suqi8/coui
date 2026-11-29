@@ -26,7 +26,8 @@ import io.github.suqi8.coui.kmp.window.WindowListPopup
  * Window-layer dropdown popup for a single [DropdownEntry].
  *
  * Item clicks call [io.github.suqi8.coui.kmp.basic.DropdownItem.onClick], and [collapseOnSelection]
- * controls whether the popup is dismissed after a click.
+ * controls whether the popup is dismissed after a click, unless the item sets
+ * [io.github.suqi8.coui.kmp.basic.DropdownItem.dismissOnClick].
  */
 @Composable
 fun WindowDropdownPopup(
@@ -103,10 +104,9 @@ fun WindowDropdownPopup(
         val currentDismiss by rememberUpdatedState(dismiss)
         val onItemClicked: (Int, Int) -> Unit = remember {
             { entryIdx, itemIdx ->
-                currentEntries.getOrNull(entryIdx)?.let { entry ->
-                    entry.items.getOrNull(itemIdx)?.onClick?.invoke()
-                }
-                if (currentCollapseOnSelection) {
+                val item = currentEntries.getOrNull(entryIdx)?.items?.getOrNull(itemIdx)
+                item?.onClick?.invoke()
+                if (item?.dismissOnClick ?: currentCollapseOnSelection) {
                     currentDismiss?.invoke()
                 }
             }

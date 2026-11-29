@@ -43,7 +43,8 @@ import io.github.suqi8.coui.kmp.popup.WindowDropdownPopup
  * @param enabled Whether the long press and right click open the menu.
  * @param dropdownColors The [DropdownColors] of the menu rows.
  * @param maxHeight The maximum height of the menu.
- * @param collapseOnSelection Whether a row click dismisses the menu.
+ * @param collapseOnSelection Whether a row click dismisses the menu; an item's
+ *   [io.github.suqi8.coui.kmp.basic.DropdownItem.dismissOnClick] overrides it.
  * @param hapticFeedbackEnabled Whether the long press plays the long-press haptic.
  * @param anchorInteractionSource The interaction source of the list row in [content], whose hover
  *   layer is locked while the menu is showing, or `null` (default) to leave [content] untouched.

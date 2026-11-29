@@ -52,6 +52,15 @@
     <string name="demo_dropdown_menu_item_disabled">已禁用的选项（隐藏提示）</string>
     <string name="demo_dropdown_menu_item_long">这是一个很长的标题，超出 248dp 的宽度上限后会折到第三行，最后才以省略号结尾，用来检查选项文字的截断效果</string>
     <string name="demo_dropdown_menu_item_alert">全部删除</string>
+    <string name="demo_dropdown_menu_item_leading_content">前置标签</string>
+    <string name="demo_dropdown_menu_item_trailing_content">后置标签</string>
+    <string name="demo_dropdown_menu_tag_default">默认</string>
+    <string name="demo_dropdown_menu_tag_new">新</string>
+    <string name="demo_dropdown_menu_variant_dismiss_per_item">按条目关闭</string>
+    <string name="demo_dropdown_menu_dismiss_per_item_summary">切换项点击后菜单保持打开，命令项点击后关闭</string>
+    <string name="demo_dropdown_menu_item_show_hidden">显示隐藏文件</string>
+    <string name="demo_dropdown_menu_item_show_sizes">显示文件大小</string>
+    <string name="demo_dropdown_menu_item_open_settings">打开设置</string>
     <string name="demo_dropdown_menu_header_sort">排序方式</string>
     <string name="demo_dropdown_menu_header_name">名称</string>
     <string name="demo_dropdown_menu_header_date">修改时间</string>

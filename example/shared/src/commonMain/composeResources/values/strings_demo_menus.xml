@@ -52,6 +52,15 @@
     <string name="demo_dropdown_menu_item_disabled">Disabled row (hint hidden)</string>
     <string name="demo_dropdown_menu_item_long">Very long title that runs past the 248dp clamp and therefore wraps onto a third line before it finally ellipsizes</string>
     <string name="demo_dropdown_menu_item_alert">Delete everything</string>
+    <string name="demo_dropdown_menu_item_leading_content">Leading tag</string>
+    <string name="demo_dropdown_menu_item_trailing_content">Trailing tag</string>
+    <string name="demo_dropdown_menu_tag_default">Default</string>
+    <string name="demo_dropdown_menu_tag_new">New</string>
+    <string name="demo_dropdown_menu_variant_dismiss_per_item">Per-item dismissal</string>
+    <string name="demo_dropdown_menu_dismiss_per_item_summary">The toggles keep the menu open, the command closes it</string>
+    <string name="demo_dropdown_menu_item_show_hidden">Show hidden files</string>
+    <string name="demo_dropdown_menu_item_show_sizes">Show file sizes</string>
+    <string name="demo_dropdown_menu_item_open_settings">Open settings</string>
     <string name="demo_dropdown_menu_header_sort">Sort by</string>
     <string name="demo_dropdown_menu_header_name">Name</string>
     <string name="demo_dropdown_menu_header_date">Date modified</string>

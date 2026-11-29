@@ -123,6 +123,19 @@ OverlayCascadingListPopup(
 )
 ```
 
+### 单个条目点击后保持打开
+
+`DropdownItem.dismissOnClick` 按条目决定点击后是否关闭：`false` 让切换类条目点击后菜单保持打开；`true` 让执行类条目点击后关闭菜单，即使 `collapseOnSelection = false`；`null`（默认）跟随 `collapseOnSelection`。先执行条目的 `onClick`，再决定是否关闭。子菜单触发行忽略此值，照常展开子菜单。
+
+```kotlin
+DropdownItem(
+    text = "Show hidden files",
+    selected = showHidden,
+    dismissOnClick = false,
+    onClick = { showHidden = !showHidden },
+)
+```
+
 ### 选中项标记
 
 `selected = true` 的叶子项尾部会显示以 `DropdownColors.selectedIndicatorColor` 着色的对勾图标；子菜单触发行则始终显示尾部 chevron。
@@ -214,6 +227,9 @@ Box(Modifier.layerBackdrop(backdrop)) {
 | children | List\<DropdownItem>?              | 可选的子菜单项；仅级联变体会将其渲染为二级菜单（最多两级）                    | null   | 否       |
 | hint | @Composable (() -> Unit)?         | 可选的尾部提示槽（徽标、红点、短计数），显示在选中指示图标之前，最大宽度 40dp。行被禁用时整体隐藏 | null   | 否       |
 | alert | Boolean                           | 是否为警示（危险）项；其标题使用错误色 | false  | 否       |
+| dismissOnClick | Boolean? | 点击该项后是否关闭弹出菜单。`null` 跟随菜单的 `collapseOnSelection`；`false` 点击后保持打开（切换类），`true` 点击后关闭（执行类）。先执行 `onClick`。子菜单触发项忽略此值；仅弹出模式 | null | 否 |
+| leadingContent | @Composable (() -> Unit)? | 图标与标题之间的自定义内容（`TagView`、头像、徽标），按自身宽度测量，上限 `DropdownDefaults.CustomContentMaxWidth`（80dp），与标题间距 8dp；仅弹出模式 | null | 否 |
+| trailingContent | @Composable (() -> Unit)? | 标题之后、提示与状态图标之前的自定义内容，测量方式同 `leadingContent`；与 `hint` 不同，禁用行上仍显示；仅弹出模式 | null | 否 |
 
 ### DropdownColors
 

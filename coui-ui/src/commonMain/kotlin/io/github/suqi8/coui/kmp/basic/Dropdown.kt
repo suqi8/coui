@@ -35,6 +35,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -235,6 +236,11 @@ internal fun PopupDropdownRow(
         } else if (reserveIconSlot) {
             Spacer(IconCellModifier)
         }
+        val leading = item.leadingContent
+        if (leading != null) {
+            Box(CustomContentCellModifier, contentAlignment = Alignment.Center) { leading() }
+            Spacer(LeadingContentGapModifier)
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = item.text,
@@ -269,8 +275,14 @@ internal fun PopupDropdownRow(
         }
 
         // setGap: the 8dp title-end gap only exists next to a hint or a state icon, the 4dp
-        // hint-end gap only between the two.
-        if (hint != null || showStateIcon) Spacer(TitleEndGapModifier)
+        // hint-end gap only between the two. The trailing content sits in front of the hint and
+        // keeps the same pair of gaps.
+        val trailing = item.trailingContent
+        if (trailing != null || hint != null || showStateIcon) Spacer(TitleEndGapModifier)
+        if (trailing != null) {
+            Box(CustomContentCellModifier, contentAlignment = Alignment.Center) { trailing() }
+            if (hint != null || showStateIcon) Spacer(HintEndGapModifier)
+        }
         if (hint != null) {
             Box(HintCellModifier, contentAlignment = Alignment.Center) { hint() }
             if (showStateIcon) Spacer(HintEndGapModifier)
@@ -557,6 +569,24 @@ data class DropdownEntry(
  *   the selection check; a submenu trigger keeps its indicator. It is tinted like the check
  *   (`forceTint` state bit): [DropdownColors.selectedIndicatorColor] while selected,
  *   [DropdownColors.submenuIndicatorColor] (couiColorLabelTertiary) otherwise. Popup mode only.
+ * @param dismissOnClick Whether a click on this item dismisses the popup menu. `null` (the default)
+ *   follows the menu's `collapseOnSelection`; `false` keeps the menu open after a toggle-like item,
+ *   `true` closes it after a command even in a menu that otherwise stays open. [onClick] runs
+ *   first, then the menu is dismissed or kept. A submenu trigger ignores it and keeps expanding its
+ *   submenu; the leaves of a submenu honour their own value. Popup mode only: a list dialog follows
+ *   its `collapseOnSelection`.
+ * @param leadingContent Optional content shown between [icon] and [text], such as a [TagView], an
+ *   avatar or a badge. Unlike the fixed 20dp [icon] slot, it is measured at its own width, capped
+ *   at [DropdownDefaults.CustomContentMaxWidth] so that the title keeps its room, and centred
+ *   vertically on the row with a [DropdownDefaults.CustomContentPadding] gap before the title. It
+ *   is not tinted or hidden while the item is disabled. Content wider than the cap is clipped
+ *   to it, so long text inside should set its own `maxLines` and `overflow`. The content must
+ *   answer intrinsic measurements, as the menu sizes itself to its widest row. Popup mode only.
+ * @param trailingContent Optional content shown after the title block and before [hint] and the
+ *   state icon, such as a "New" badge. It is measured like [leadingContent] (same width cap), with
+ *   the 8dp title-end gap before it and the 4dp hint-end gap after it when a hint or state icon
+ *   follows. Prefer [hint] for a red dot or a short count, which COUI hides on a disabled row; use
+ *   [trailingContent] for wider content that should stay visible. Popup mode only.
  */
 @Stable
 data class DropdownItem(
@@ -570,6 +600,9 @@ data class DropdownItem(
     val hint: @Composable (() -> Unit)? = null,
     val alert: Boolean = false,
     val stateIcon: ImageVector? = null,
+    val dismissOnClick: Boolean? = null,
+    val leadingContent: @Composable (() -> Unit)? = null,
+    val trailingContent: @Composable (() -> Unit)? = null,
 )
 
 object DropdownDefaults {
@@ -706,6 +739,15 @@ object DropdownDefaults {
      * (COUI popup_list_window_item_hint_end_gap, a 4dp Space in coui_popup_list_window_item.xml).
      */
     val HintEndPadding: Dp = 4.dp
+
+    /**
+     * Maximum width of [DropdownItem.leadingContent] and [DropdownItem.trailingContent]. Not a COUI
+     * value (COUI rows have no such slots): it leaves the title most of a 168dp menu.
+     */
+    val CustomContentMaxWidth: Dp = 80.dp
+
+    /** Gap between [DropdownItem.leadingContent] and the title, the same as the title-end gap. */
+    val CustomContentPadding: Dp = 8.dp
 
     /** Title line limit on a row without a summary (COUI MixedPopupListAdapter.setTitleForVertical). */
     val TitleMaxLines: Int = 3
@@ -866,6 +908,10 @@ private val TitleEndGapModifier = Modifier.width(DropdownDefaults.CheckIconStart
 private val HintEndGapModifier = Modifier.width(DropdownDefaults.HintEndPadding)
 
 private val HintCellModifier = Modifier.widthIn(max = DropdownDefaults.HintMaxWidth)
+
+private val CustomContentCellModifier = Modifier.widthIn(max = DropdownDefaults.CustomContentMaxWidth).clipToBounds()
+
+private val LeadingContentGapModifier = Modifier.width(DropdownDefaults.CustomContentPadding)
 
 private val IconCellModifier = Modifier
     .padding(end = DropdownDefaults.IconEndPadding)

@@ -679,7 +679,7 @@ internal fun CascadingListPopupLayout(
                                     },
                                     onLeafSelected = { item ->
                                         item.onClick?.invoke()
-                                        if (collapseOnSelection) currentOnDismiss()
+                                        if (item.dismissOnClick ?: collapseOnSelection) currentOnDismiss()
                                     },
                                     onAnchorRow = { item, coordinates ->
                                         val main = geometryHolder.mainCoordinates
@@ -848,7 +848,7 @@ internal fun CascadingListPopupLayout(
                                                 onHeaderClick = requestCollapse,
                                                 onLeafSelected = { item ->
                                                     item.onClick?.invoke()
-                                                    if (collapseOnSelection) currentOnDismiss()
+                                                    if (item.dismissOnClick ?: collapseOnSelection) currentOnDismiss()
                                                 },
                                             )
                                         }

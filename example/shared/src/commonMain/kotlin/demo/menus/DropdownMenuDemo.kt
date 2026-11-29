@@ -31,6 +31,7 @@ import io.github.suqi8.coui.kmp.basic.CardListGroup
 import io.github.suqi8.coui.kmp.basic.DropdownEntry
 import io.github.suqi8.coui.kmp.basic.DropdownItem
 import io.github.suqi8.coui.kmp.basic.Icon
+import io.github.suqi8.coui.kmp.basic.TagView
 import io.github.suqi8.coui.kmp.basic.Text
 import io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled
 import io.github.suqi8.coui.kmp.icon.COUIIcons
@@ -60,6 +61,7 @@ import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_co
 import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_content_single
 import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_content_variants
 import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_disabled_summary
+import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_dismiss_per_item_summary
 import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_filter
 import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_filter_all
 import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_filter_camera
@@ -81,17 +83,25 @@ import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_it
 import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_item_description_summary
 import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_item_disabled
 import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_item_icon
+import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_item_leading_content
 import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_item_long
+import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_item_open_settings
 import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_item_red_dot
+import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_item_show_hidden
+import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_item_show_sizes
 import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_item_state_icon
+import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_item_trailing_content
 import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_limit_height
 import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_search_terms
 import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_sort_added
 import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_sort_captured
 import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_state_collapsed
 import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_state_expanded
+import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_tag_default
+import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_tag_new
 import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_title
 import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_variant_disabled
+import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_variant_dismiss_per_item
 import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_variant_group_headers
 import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_variant_icon_menus
 import io.github.suqi8.coui.kmp.shared.generated.resources.demo_dropdown_menu_variant_item_variants
@@ -158,6 +168,27 @@ internal val DropdownMenuDemo = Demo(
         }
         variant(key = "icon_menus", title = Res.string.demo_dropdown_menu_variant_icon_menus) {
             IconMenusContent()
+        }
+        variant(key = "dismiss_per_item", title = Res.string.demo_dropdown_menu_variant_dismiss_per_item) {
+            val entries = rememberDismissPerItemEntries()
+            CardListGroup {
+                item {
+                    OverlayDropdownMenu(
+                        entries = entries,
+                        title = stringResource(Res.string.demo_menus_host_overlay),
+                        summary = stringResource(Res.string.demo_dropdown_menu_dismiss_per_item_summary),
+                        collapseOnSelection = true,
+                    )
+                }
+                item {
+                    WindowDropdownMenu(
+                        entries = entries,
+                        title = stringResource(Res.string.demo_menus_host_window),
+                        summary = stringResource(Res.string.demo_dropdown_menu_dismiss_per_item_summary),
+                        collapseOnSelection = true,
+                    )
+                }
+            }
         }
         variant(key = "disabled", title = Res.string.demo_dropdown_menu_variant_disabled) {
             val entries = rememberSingleGroupEntries()
@@ -490,7 +521,8 @@ private fun rememberCascadingEntries(): List<DropdownEntry> {
 /**
  * Every COUI popup item variant in one popup: leading icon (rows without one keep the icon slot so
  * the titles line up), description, hint slot (dot and count badge), all three slots, a custom
- * state icon, a disabled row whose hint is suppressed, a clamped long title and an alert row.
+ * state icon, a leading and a trailing [TagView], a disabled row whose hint is suppressed, a
+ * clamped long title and an alert row.
  */
 @Composable
 private fun rememberItemVariantEntries(): List<DropdownEntry> {
@@ -508,6 +540,10 @@ private fun rememberItemVariantEntries(): List<DropdownEntry> {
         stringResource(Res.string.demo_dropdown_menu_item_disabled),
         stringResource(Res.string.demo_dropdown_menu_item_long),
         stringResource(Res.string.demo_dropdown_menu_item_alert),
+        stringResource(Res.string.demo_dropdown_menu_item_leading_content),
+        stringResource(Res.string.demo_dropdown_menu_item_trailing_content),
+        stringResource(Res.string.demo_dropdown_menu_tag_default),
+        stringResource(Res.string.demo_dropdown_menu_tag_new),
     )
     return remember(texts, selected, iconTint) {
         listOf(
@@ -556,6 +592,18 @@ private fun rememberItemVariantEntries(): List<DropdownEntry> {
                         onClick = { selected = 5 },
                     ),
                     DropdownItem(
+                        text = texts[11],
+                        leadingContent = { TagView(text = texts[13]) },
+                        selected = selected == 8,
+                        onClick = { selected = 8 },
+                    ),
+                    DropdownItem(
+                        text = texts[12],
+                        trailingContent = { TagView(text = texts[14]) },
+                        selected = selected == 9,
+                        onClick = { selected = 9 },
+                    ),
+                    DropdownItem(
                         text = texts[8],
                         hint = { Badge(count = 9) },
                         enabled = false,
@@ -571,6 +619,40 @@ private fun rememberItemVariantEntries(): List<DropdownEntry> {
                         selected = selected == 7,
                         onClick = { selected = 7 },
                     ),
+                ),
+            ),
+        )
+    }
+}
+
+/**
+ * A menu that closes after a click, with two toggles that keep it open
+ * ([DropdownItem.dismissOnClick] = false) and a command that follows the menu.
+ */
+@Composable
+private fun rememberDismissPerItemEntries(): List<DropdownEntry> {
+    var showHidden by rememberSaveable { mutableStateOf(false) }
+    var showSizes by rememberSaveable { mutableStateOf(true) }
+    val hidden = stringResource(Res.string.demo_dropdown_menu_item_show_hidden)
+    val sizes = stringResource(Res.string.demo_dropdown_menu_item_show_sizes)
+    val settings = stringResource(Res.string.demo_dropdown_menu_item_open_settings)
+    return remember(hidden, sizes, settings, showHidden, showSizes) {
+        listOf(
+            DropdownEntry(
+                items = listOf(
+                    DropdownItem(
+                        text = hidden,
+                        selected = showHidden,
+                        dismissOnClick = false,
+                        onClick = { showHidden = !showHidden },
+                    ),
+                    DropdownItem(
+                        text = sizes,
+                        selected = showSizes,
+                        dismissOnClick = false,
+                        onClick = { showSizes = !showSizes },
+                    ),
+                    DropdownItem(text = settings),
                 ),
             ),
         )

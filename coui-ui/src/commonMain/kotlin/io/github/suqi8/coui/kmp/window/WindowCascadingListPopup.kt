@@ -37,7 +37,8 @@ import io.github.suqi8.coui.kmp.utils.platformDialogProperties
  * @param maxHeight Maximum height of either side. Null bounds it by the safe area.
  * @param minWidth Minimum width of the popup.
  * @param dropdownColors Colors used by every row.
- * @param collapseOnSelection When true, selecting any leaf dismisses the popup.
+ * @param collapseOnSelection When true, selecting any leaf dismisses the popup. A leaf's
+ *   [DropdownItem.dismissOnClick] overrides it for that leaf.
  * @param backgroundColor The surface of both menus fill when it is not blurred (couiColorBackgroundTop, COUI's
  *   non-blur popup background). A translucent color alongside a blurring [backgroundModifier] paints
  *   a custom blur instead.

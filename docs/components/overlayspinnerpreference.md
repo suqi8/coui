@@ -398,6 +398,9 @@ The row follows COUI 17 `COUIMenuPreference` / `COUIClickSelectMenu`:
 | children      | List\<DropdownItem>?              | Optional submenu items; cascading variants only          | null          | No       |
 | hint          | @Composable (() -> Unit)?         | Optional trailing hint slot (badge, red dot, short count) shown before the selection indicator, width-capped at 40dp. Hidden entirely while the row is disabled | null          | No       |
 | alert         | Boolean                           | Whether this is an alert (destructive) item; its title uses the error color | false         | No       |
+| dismissOnClick | Boolean? | Whether clicking this item dismisses the popup menu. `null` follows the menu's `collapseOnSelection`; `false` keeps the menu open (toggles), `true` closes it (commands). `onClick` runs first. Ignored by submenu triggers; popup mode only | null | No |
+| leadingContent | @Composable (() -> Unit)? | Content between the icon and the text (a `TagView`, an avatar, a badge), measured at its own width up to `DropdownDefaults.CustomContentMaxWidth` (80dp) with an 8dp gap before the title; popup mode only | null | No |
+| trailingContent | @Composable (() -> Unit)? | Content after the title and before the hint and state icon, measured like `leadingContent`; unlike `hint` it stays visible on a disabled row; popup mode only | null | No |
 
 ### DropdownColors Properties
 

@@ -191,6 +191,22 @@ Scaffold {
 }
 ```
 
+## 带自定义前置或后置内容的选项
+
+`leadingContent` 位于图标与标题之间，`trailingContent` 位于标题之后、提示与状态图标之前。与固定 20dp 的 `icon` 槽不同，它们按自身宽度测量，上限 `DropdownDefaults.CustomContentMaxWidth`（80dp），并在行内垂直居中。内部的长文本请自行设置 `maxLines` 与 `overflow`。与 `hint` 不同，禁用行上它们仍会显示。
+
+```kotlin
+OverlayDropdownMenu(
+    entry = DropdownEntry(
+        items = listOf(
+            DropdownItem(text = "Main", leadingContent = { TagView(text = "Default") }),
+            DropdownItem(text = "Mirror", trailingContent = { TagView(text = "New") }),
+        ),
+    ),
+    title = "Source",
+)
+```
+
 ## 分组标题
 
 `DropdownEntry` 可声明 `title`，渲染为该分组各项之上的不可点击标题行（12sp 中等字重、次级标签
@@ -334,6 +350,9 @@ Scaffold {
 | children | List\<DropdownItem>?              | 可选的子菜单项；仅级联变体   | null   | 否       |
 | hint | @Composable (() -> Unit)?         | 可选的尾部提示槽（徽标、红点、短计数），显示在选中指示图标之前，最大宽度 40dp。行被禁用时整体隐藏 | null   | 否       |
 | alert | Boolean                           | 是否为警示（危险）项；其标题使用错误色 | false  | 否       |
+| dismissOnClick | Boolean? | 点击该项后是否关闭弹出菜单。`null` 跟随菜单的 `collapseOnSelection`；`false` 点击后保持打开（切换类），`true` 点击后关闭（执行类）。先执行 `onClick`。子菜单触发项忽略此值；仅弹出模式 | null | 否 |
+| leadingContent | @Composable (() -> Unit)? | 图标与标题之间的自定义内容（`TagView`、头像、徽标），按自身宽度测量，上限 `DropdownDefaults.CustomContentMaxWidth`（80dp），与标题间距 8dp；仅弹出模式 | null | 否 |
+| trailingContent | @Composable (() -> Unit)? | 标题之后、提示与状态图标之前的自定义内容，测量方式同 `leadingContent`；与 `hint` 不同，禁用行上仍显示；仅弹出模式 | null | 否 |
 
 ### DropdownColors 属性
 
