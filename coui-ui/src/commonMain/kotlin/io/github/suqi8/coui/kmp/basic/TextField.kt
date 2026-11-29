@@ -608,8 +608,13 @@ fun TextField(
     }
 
     // Mirrors the String overload of BasicTextField, but keeps the selection here so the error
-    // state can select the whole text (COUIErrorEditTextHelper.setErrorStateEnd).
-    var textFieldValueState by remember { mutableStateOf(TextFieldValue(text = value)) }
+    // state can select the whole text (COUIErrorEditTextHelper.setErrorStateEnd). Unlike
+    // BasicTextField, the cursor starts after the initial text: a field focused from code (the
+    // input dialog, a tap below the text of a multi-line InputView) would otherwise put what the
+    // user types in front of it. A tap still places the cursor where it lands.
+    var textFieldValueState by remember {
+        mutableStateOf(TextFieldValue(text = value, selection = TextRange(value.length)))
+    }
     val textFieldValue = textFieldValueState.copy(text = value)
     SideEffect {
         if (textFieldValue.selection != textFieldValueState.selection ||
