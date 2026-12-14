@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import io.github.suqi8.coui.kmp.theme.COUITheme
+import io.github.suqi8.coui.kmp.theme.PlatformDefaultFontFamily
 import io.github.suqi8.coui.kmp.utils.CouiHapticEffect
 import io.github.suqi8.coui.kmp.utils.rememberCouiScaledHaptic
 import kotlinx.coroutines.CoroutineScope
@@ -208,8 +209,8 @@ fun AlphabetIndexBar(
             }
             .drawWithCache {
                 val rows = buildIndexRows(allKeys.size, showCollectKey, size.height, this)
-                val keyStyle = TextStyle(fontSize = AlphabetIndexBarDefaults.KeyTextSize.toSp(), fontWeight = FontWeight.Medium)
-                val dotStyle = TextStyle(fontSize = AlphabetIndexBarDefaults.DotTextSize.toSp(), fontWeight = FontWeight.Medium)
+                val keyStyle = TextStyle(fontFamily = PlatformDefaultFontFamily, fontSize = AlphabetIndexBarDefaults.KeyTextSize.toSp(), fontWeight = FontWeight.Medium)
+                val dotStyle = TextStyle(fontFamily = PlatformDefaultFontFamily, fontSize = AlphabetIndexBarDefaults.DotTextSize.toSp(), fontWeight = FontWeight.Medium)
                 val layouts: List<TextLayoutResult?> = rows.rows.map { row ->
                     when {
                         row.isCollect -> null

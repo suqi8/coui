@@ -214,6 +214,9 @@ internal fun monetSystemColors(dark: Boolean): Colors = colorsFromSeed(seed = Co
  * @param themeColor A COUI theme color family (for example [COUIThemeColors.Green]) applied over
  *   [lightColors] and [darkColors] with [withThemeColor] in the System, Light and Dark modes, so the
  *   primary color and every slot that depends on it change together. Monet modes ignore it.
+ * @param darkStyle How far the dark page background is lifted (the ColorOS dark mode styles).
+ *   `null` follows the system setting where one exists ([COUITheme.systemDarkStyle]), else
+ *   [DarkStyle.Enhanced].
  */
 @Stable
 class ThemeController(
@@ -225,6 +228,7 @@ class ThemeController(
     paletteStyle: ThemePaletteStyle = ThemePaletteStyle.TonalSpot,
     isDark: Boolean? = null,
     themeColor: COUIThemeColor? = null,
+    darkStyle: DarkStyle? = null,
 ) {
     val colorSchemeMode: ColorSchemeMode by mutableStateOf(colorSchemeMode)
     val lightColors: Colors by mutableStateOf(lightColors)
@@ -234,6 +238,7 @@ class ThemeController(
     val paletteStyle: ThemePaletteStyle by mutableStateOf(paletteStyle)
     val isDark: Boolean? by mutableStateOf(isDark)
     val themeColor: COUIThemeColor? by mutableStateOf(themeColor)
+    val darkStyle: DarkStyle? by mutableStateOf(darkStyle)
 
     @Composable
     private fun themed(colors: Colors): Colors {

@@ -39,6 +39,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.suqi8.coui.kmp.theme.PlatformDefaultFontFamily
 import io.github.suqi8.coui.kmp.utils.CouiHapticEffect
 import io.github.suqi8.coui.kmp.utils.rememberCouiHaptic
 import kotlinx.coroutines.launch
@@ -132,7 +133,7 @@ fun CameraLensBar(
     }
 
     val regularStyle = remember(textSize, density) {
-        TextStyle(fontSize = (textSize.value / density.fontScale).sp, fontWeight = FontWeight(LENS_TEXT_WEIGHT))
+        TextStyle(fontFamily = PlatformDefaultFontFamily, fontSize = (textSize.value / density.fontScale).sp, fontWeight = FontWeight(LENS_TEXT_WEIGHT))
     }
     val selectedStyle = remember(regularStyle) { regularStyle.copy(fontWeight = FontWeight.Bold) }
     val regularLayouts = remember(labels, regularStyle) { labels.map { textMeasurer.measure(it, regularStyle) } }

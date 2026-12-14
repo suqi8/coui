@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import io.github.suqi8.coui.kmp.theme.COUITheme
+import io.github.suqi8.coui.kmp.theme.PlatformDefaultFontFamily
 import io.github.suqi8.coui.kmp.utils.CouiHapticEffect
 import io.github.suqi8.coui.kmp.utils.rememberCouiScaledHaptic
 import kotlinx.coroutines.Job
@@ -351,7 +352,7 @@ internal fun NumberPickerWheel(
     }
     // COUI draws the unit with Typeface.DEFAULT (regular weight) at 14dp.
     val unitStyle = remember(density) {
-        TextStyle(fontSize = with(density) { NumberPickerDefaults.UnitTextSize.toSp() }, fontWeight = FontWeight.Normal)
+        TextStyle(fontFamily = PlatformDefaultFontFamily, fontSize = with(density) { NumberPickerDefaults.UnitTextSize.toSp() }, fontWeight = FontWeight.Normal)
     }
     // COUI centers every row on the default typeface's top/bottom metrics at the unselected size.
     val fontCenter = remember(unselectedTextSize, density) {

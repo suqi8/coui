@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -54,9 +54,12 @@ import androidx.compose.ui.unit.dp
  *   bar collapses, e.g. `abs(scrollBehavior.state.heightOffset)`). The glow alpha follows COUI 17:
  *   `min(1, scrollOffsetPx / 30dp)`, so the frosting is fully revealed after only a 30dp scroll.
  * @param isDark Whether the dark scheme is active, to pick the dark alpha stops.
- * @param baseColor The opaque base color of the gradient sheet, usually the COUI page surface
- *   (`couiColorBackgroundWithCard`), the same color as the app bar.
+ * @param baseColor The opaque page color behind the bar, usually `couiColorBackgroundWithCard`:
+ *   the base of the light gradient sheet and the opaque bar of the no-blur fallback.
  * @param modifier The [Modifier] to be applied to the overlay.
+ * @param darkGradientColor The base of the dark gradient sheet. COUI takes it from the window
+ *   background (`resolveSolidBackgroundColorOrPageFallback`), which stays black when a ColorOS dark
+ *   style lifts the page background, so the bar keeps a short black-to-page ramp at the top.
  * @param blurRadiusPx The backdrop blur radius in raw pixels at the top edge. COUI 17
  *   `AppBarBlurParamsExtKt` uses `createGradientBlurEffect(30f, 0f, true, 3f)`: the radius ramps
  *   from [blurRadiusPx] at the top to 0 at the bottom as `blurRadiusPx * (1 - (y/H)^3)`.
@@ -72,6 +75,7 @@ fun BoxScope.TopAppBarGlow(
     isDark: Boolean,
     baseColor: Color,
     modifier: Modifier = Modifier,
+    darkGradientColor: Color = TopAppBarGlowDefaults.DarkGradientColor,
     blurRadiusPx: Float = TopAppBarGlowDefaults.BlurRadiusPx,
     shape: Shape = RectangleShape,
     enabled: Boolean = false,
@@ -87,7 +91,7 @@ fun BoxScope.TopAppBarGlow(
             .padding(bottom = TopAppBarGlowDefaults.ExtraHeight)
             .background(color = baseColor, shape = shape)
     } else {
-        glowOverlayModifier(backdrop, scrollOffsetPx, isDark, baseColor, blurRadiusPx, shape) ?: return
+        glowOverlayModifier(backdrop, scrollOffsetPx, isDark, if (isDark) darkGradientColor else baseColor, blurRadiusPx, shape)
     }
     Box(modifier = modifier.matchParentSize().then(overlayModifier)) {
         content()
@@ -95,8 +99,9 @@ fun BoxScope.TopAppBarGlow(
 }
 
 /**
- * The blurred, gradient-tinted overlay of [TopAppBarGlow], or null while the scroll offset keeps
- * it fully transparent.
+ * The blurred, gradient-tinted overlay of [TopAppBarGlow]: the gradient sheet is always drawn (COUI
+ * sets it as the bar background, `applyBlurAndGradientBackground`), the blur fades in with the
+ * scroll.
  */
 @Composable
 private fun glowOverlayModifier(
@@ -106,13 +111,10 @@ private fun glowOverlayModifier(
     baseColor: Color,
     blurRadiusPx: Float,
     shape: Shape,
-): Modifier? {
+): Modifier {
     // COUI 17 AppBarBlurOverlayBehavior.computeOverlayAlpha: alpha = min(1, scrollPx / 30dp).
     val thresholdPx = with(LocalDensity.current) { TopAppBarGlowDefaults.AlphaScrollThreshold.toPx() }
     val alpha = (scrollOffsetPx / thresholdPx).coerceIn(0f, 1f)
-    if (alpha <= 0f) {
-        return null
-    }
 
     // GradientBackgroundDrawable draws LinearGradient(0, height, 0, 0): its position 0 is the bottom
     // edge, so the stops are mirrored onto Compose's top-to-bottom axis. The sheet is densest at the
@@ -144,12 +146,15 @@ private fun glowOverlayModifier(
         colors = NoBlend,
     )
 
-    // AppBarBlurOverlayBehavior sets the alpha on the whole overlay view, so the blur and the
-    // gradient sheet fade in together.
+    // AppBarBlurOverlayBehavior fades the blur in with the scroll; the gradient sheet stays.
+    val fadingBlur = if (alpha > 0f) Modifier.graphicsLayer { this.alpha = alpha }.then(blurModifier) else Modifier
+    // The gradient is drawn outside the fading layer, over the blurred backdrop.
     return Modifier
-        .graphicsLayer { this.alpha = alpha }
-        .then(blurModifier)
-        .drawBehind { drawRect(brush = gradient) }
+        .drawWithContent {
+            drawContent()
+            drawRect(brush = gradient)
+        }
+        .then(fadingBlur)
 }
 
 private val NoBlend = BlurColors()
@@ -164,6 +169,12 @@ object TopAppBarGlowDefaults {
      * `AppBarBlurParamsExtKt` default: `AppBarBlurParams(30, 0, 3, ...)`.
      */
     val BlurRadiusPx: Float = 30f
+
+    /**
+     * The base of the dark gradient sheet: the dark window background, which a ColorOS dark style
+     * (enhanced / medium / gentle) does not lift.
+     */
+    val DarkGradientColor: Color = Color.Black
 
     /**
      * The scroll distance over which the glow fades in. COUI 17

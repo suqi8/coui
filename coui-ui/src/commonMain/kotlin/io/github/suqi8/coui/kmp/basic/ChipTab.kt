@@ -67,7 +67,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import io.github.suqi8.coui.kmp.effect.CausticShadowSpec
 import io.github.suqi8.coui.kmp.effect.FrameworkEdgeBlendMode
+import io.github.suqi8.coui.kmp.effect.FrameworkShadowBlendMode
 import io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled
 import io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop
 import io.github.suqi8.coui.kmp.effect.MaterialBackdropSpec
@@ -76,7 +78,11 @@ import io.github.suqi8.coui.kmp.effect.ShadowEdgeShader
 import io.github.suqi8.coui.kmp.effect.SpotLightShader
 import io.github.suqi8.coui.kmp.effect.SpotLightState
 import io.github.suqi8.coui.kmp.effect.StrokeEffectParams
+import io.github.suqi8.coui.kmp.effect.causticColor3
+import io.github.suqi8.coui.kmp.effect.causticLuminance
+import io.github.suqi8.coui.kmp.effect.causticShadow
 import io.github.suqi8.coui.kmp.effect.couiPressScale
+import io.github.suqi8.coui.kmp.effect.frameworkContentLuminance
 import io.github.suqi8.coui.kmp.effect.splitFrameworkStroke
 import io.github.suqi8.coui.kmp.shader.RuntimeShader
 import io.github.suqi8.coui.kmp.shader.asBrush
@@ -86,14 +92,14 @@ import io.github.suqi8.coui.kmp.squircle.squircleClip
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.theme.LocalContentColor
 import io.github.suqi8.coui.kmp.utils.graphicsLayerWithOverflow
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * A [ChipTab] component with COUI style: one chip of a ColorOS 17 chip tab bar
@@ -729,6 +735,8 @@ private fun ChipTabSurface(
 
     // The stroke and spotlight effects need runtime shaders, as COUIShadowEdgeDrawable and
     // COUISpotLightEffectDrawable do; without them the chip behaves as with the material off.
+    // The selected fill is what the framework stroke blends into.
+    val strokeContentLuminance = frameworkContentLuminance(colors.selectedContainerColor, COUITheme.colorScheme.backgroundWithCard)
     val shaders = remember(materialEffect) {
         if (materialEffect && isRuntimeShaderSupported()) {
             ChipTabShaders(
@@ -810,6 +818,21 @@ private fun ChipTabSurface(
                     centerY.floatValue = coordinates.positionInWindow().y + coordinates.size.height / 2f
                 }
                 .chipTabShadow(shadowShape, isDark, { checkedLayer.value }, { centerY.floatValue })
+                // COUIChipTab.setCausticShadow: the caustic light (level 1, coui_caustic_color_3)
+                // fading in with the checked layer.
+                .then(
+                    if (materialEffect) {
+                        Modifier.causticShadow(
+                            spec = CausticShadowSpec.Level1,
+                            color = causticColor3(isDark),
+                            cornerRadius = cornerRadius,
+                            pageLuminance = causticLuminance(COUITheme.colorScheme.background),
+                            alphaScale = { checkedLayer.value },
+                        )
+                    } else {
+                        Modifier
+                    },
+                )
                 .drawWithContent {
                     drawContent()
                     val focus = focusProgress.value
@@ -904,7 +927,7 @@ private fun ChipTabSurface(
                                 pass.setFloatUniform(
                                     "u_edgeArray",
                                     ShadowEdgeShader.edgeArray(
-                                        spec = ShadowEdgePresets.CapsuleEdge,
+                                        spec = ShadowEdgePresets.WideCapsuleEdge,
                                         width = size.width,
                                         height = size.height,
                                         lineWidth = (strokeParams.edgeWidth * checked).dp.toPx(),
@@ -914,9 +937,13 @@ private fun ChipTabSurface(
                                     ),
                                 )
                             }
-                            splitFrameworkStroke(shadowPass = shaders.shadowPass, edgePass = shaders.edgePass)
-                            drawRect(shaders.shadowPass.asBrush())
+                            splitFrameworkStroke(
+                                shadowPass = shaders.shadowPass,
+                                edgePass = shaders.edgePass,
+                                contentLuminance = strokeContentLuminance,
+                            )
                             drawRect(shaders.edgePass.asBrush(), blendMode = FrameworkEdgeBlendMode)
+                            drawRect(shaders.shadowPass.asBrush(), blendMode = FrameworkShadowBlendMode)
                         }
                         drawContent()
                     }

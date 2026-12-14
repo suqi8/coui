@@ -59,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.suqi8.coui.kmp.theme.PlatformDefaultFontFamily
 import io.github.suqi8.coui.kmp.utils.CouiHapticEffect
 import io.github.suqi8.coui.kmp.utils.rememberCouiHaptic
 import kotlinx.coroutines.Job
@@ -300,7 +301,7 @@ private fun ZoomJoystick(
     val textAlpha = remember { Animatable(1f) }
 
     val textStyle = remember(density) {
-        TextStyle(fontSize = (CameraZoomBarDefaults.ThumbTextSize.value / density.fontScale).sp, fontWeight = FontWeight.Bold)
+        TextStyle(fontFamily = PlatformDefaultFontFamily, fontSize = (CameraZoomBarDefaults.ThumbTextSize.value / density.fontScale).sp, fontWeight = FontWeight.Bold)
     }
     val textLayout = remember(zoomText, textStyle) { textMeasurer.measure(zoomText, textStyle) }
     val suffix = rememberZoomSuffix(large = false)
@@ -526,10 +527,10 @@ private fun ZoomValueLabels(
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
     val valueStyle = remember(density) {
-        TextStyle(fontSize = (CameraZoomBarDefaults.ValueTextSize.value / density.fontScale).sp, fontWeight = FontWeight.Normal)
+        TextStyle(fontFamily = PlatformDefaultFontFamily, fontSize = (CameraZoomBarDefaults.ValueTextSize.value / density.fontScale).sp, fontWeight = FontWeight.Normal)
     }
     val endStyle = remember(density) {
-        TextStyle(fontSize = (CameraZoomBarDefaults.MinMaxTextSize.value / density.fontScale).sp, fontWeight = FontWeight.Normal)
+        TextStyle(fontFamily = PlatformDefaultFontFamily, fontSize = (CameraZoomBarDefaults.MinMaxTextSize.value / density.fontScale).sp, fontWeight = FontWeight.Normal)
     }
     val valueLayout = remember(zoomText, valueStyle) { textMeasurer.measure(zoomText, valueStyle) }
     val standardWidth = remember(valueStyle) { textMeasurer.measure(STANDARD_VALUE_TEXT, valueStyle).size.width }

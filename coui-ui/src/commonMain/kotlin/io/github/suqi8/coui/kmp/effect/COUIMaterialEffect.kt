@@ -18,12 +18,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.isSupported
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
@@ -41,9 +42,9 @@ import io.github.suqi8.coui.kmp.shader.asBrush
 import io.github.suqi8.coui.kmp.shader.isRuntimeShaderSupported
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.utils.layerOverflow
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.min
+import kotlinx.coroutines.launch
 
 /**
  * The colour a [COUIMaterialEffect.materialPanel] lays down under its filters while an ancestor
@@ -112,6 +113,8 @@ object COUIMaterialEffect {
         val isDark = COUITheme.colorScheme.isDark
         // ?couiColorBar, the non-blur fallback (ToolbarMaterialEffectResolver.getToolbarBackgroundColor).
         val fallbackFill = COUITheme.colorScheme.bar
+        // The fill the framework stroke blends into, from the page under a resting button.
+        val contentLuminance = topBarFillLuminance(COUITheme.colorScheme.backgroundWithCard, isDark)
         val hovered by interactionSource.collectIsHoveredAsState()
         val offscreenBase = LocalMaterialOffscreenBase.current
 
@@ -137,6 +140,11 @@ object COUIMaterialEffect {
         val scope = rememberCoroutineScope()
 
         val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
+        // The panel's shadow, drawn only outside the panel: the filters below must see the page as
+        // it is, as the HWUI shadow of a translucent COUI button leaves it (a shadow under the
+        // panel darkened the filtered fill by about 5 levels).
+        val shadowContext = LocalGraphicsContext.current.shadowContext
+        val shadowPainter = remember(shadowContext, shape) { shadowContext.createDropShadowPainter(shape, MaterialShadow) }
         val blendSupported = remember { BlendMode.ColorDodge.isSupported() && BlendMode.Luminosity.isSupported() }
         val hoverMaskColor = if (isDark) HoverMaskDark else HoverMaskLight
 
@@ -147,7 +155,19 @@ object COUIMaterialEffect {
                 enabled = motionEnabled,
                 touchSuppressed = touchMotionSuppressed,
             )
-            .dropShadow(shape = shape, shadow = MaterialShadow)
+            // ToolbarMaterialEffectDelegate: the caustic light (level 2, coui_caustic_color_1).
+            .then(
+                if (shaders != null) {
+                    Modifier.causticShadow(
+                        spec = CausticShadowSpec.Level2,
+                        color = causticColor1(isDark),
+                        cornerRadius = cornerRadius,
+                        pageLuminance = causticLuminance(COUITheme.colorScheme.backgroundWithCard),
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .then(
                 if (shaders != null) {
                     Modifier.pointerInput(Unit) {
@@ -176,12 +196,15 @@ object COUIMaterialEffect {
                 if (shadowPass != null && edgePass != null) {
                     configureShadowEdge(shadowPass, size.width, size.height, radius, isDark)
                     configureShadowEdge(edgePass, size.width, size.height, radius, isDark)
-                    splitFrameworkStroke(shadowPass = shadowPass, edgePass = edgePass)
+                    splitFrameworkStroke(shadowPass = shadowPass, edgePass = edgePass, contentLuminance = contentLuminance)
                     shadowBrush = shadowPass.asBrush()
                     edgeBrush = edgePass.asBrush()
                 }
 
                 onDrawWithContent {
+                    clipPath(outline, clipOp = ClipOp.Difference) {
+                        with(shadowPainter) { draw(size) }
+                    }
                     clipPath(outline) {
                         // Inside an offscreen ancestor layer the filters need the page beneath.
                         val base = offscreenBase?.invoke() ?: Color.Unspecified
@@ -218,10 +241,10 @@ object COUIMaterialEffect {
                         val hover = hoverProgress.value
                         if (hover > 0f) drawRect(hoverMaskColor, alpha = hover.coerceIn(0f, 1f))
                     }
-                    // The edge shader carries its own SDF mask. The inner shadow is drawn
-                    // source-over, the edge light overlaid on what lies beneath it.
-                    if (shadowBrush != null) drawRect(shadowBrush)
+                    // The edge shader carries its own SDF mask. The inner shadow is added, the edge
+                    // light colour-dodged into what lies beneath it (libhwui blendShadowColor / blendEdge).
                     if (edgeBrush != null) drawRect(edgeBrush, blendMode = FrameworkEdgeBlendMode)
+                    if (shadowBrush != null) drawRect(shadowBrush, blendMode = FrameworkShadowBlendMode)
                     drawContent()
                 }
             }
@@ -297,34 +320,32 @@ object COUIMaterialEffect {
             weight = if (isCapsule) 1f else 2f,
             isCapsule = isCapsule,
             params = params,
-            edgeAlphaGain = TOP_BAR_EDGE_ALPHA_GAIN,
-            edgeAngleOffset = TOP_BAR_EDGE_ANGLE_OFFSET,
+            framework = true,
         )
     }
 
     /**
-     * How much stronger the top-bar edge light is on a ColorOS 17 device than its
-     * `FRAMEWORK_*_PARAMS_1` line alpha drawn by [ShadowEdgeShader]. The framework stroke is drawn
-     * by the native renderer, whose code is not available; this is measured from a light-scheme
-     * screenshot of an official back button over a near-white page: the rim reaches 254-255 over
-     * a 249 fill at the top (far line, alpha 1.0 x 0.2) and 245 over a 233 backdrop at the bottom
-     * (near line, 0.7 x 0.2), which both fit an edge alpha of 0.2 x 4. At the plain 0.2 the rim
-     * stayed within 1-3 levels of the fill and the button read as a flat disc.
+     * The luminance of a resting top-bar button fill over [page]: the TYPE_FRAMEWORK_TOP_BAR filters
+     * (light `#66333333` COLOR_DODGE then `#99F5F5F5` LUMINOSITY, dark `#CC262626` SRC_OVER then
+     * `#B37F7F7F` OVERLAY) on a gray page, the content the framework stroke blends into.
      */
-    private const val TOP_BAR_EDGE_ALPHA_GAIN = 4f
-
-    /**
-     * Half a turn added to the edge-light angle of the top-bar stroke: on the device the stronger
-     * (far) line lies along the top of the button and the weaker (near) one along the bottom, the
-     * other way round from the AGSL drawable mapping [ShadowEdgeShader] follows (same screenshot as
-     * [TOP_BAR_EDGE_ALPHA_GAIN]).
-     */
-    private const val TOP_BAR_EDGE_ANGLE_OFFSET = 0.5f
+    private fun topBarFillLuminance(page: Color, isDark: Boolean): Float {
+        val p = 0.2126f * page.red + 0.7152f * page.green + 0.0722f * page.blue
+        return if (isDark) {
+            val over = 0.8f * 0.149f + 0.2f * p
+            val overlay = if (over < 0.5f) 2f * 0.498f * over else 1f - 2f * (1f - 0.498f) * (1f - over)
+            over + (overlay - over) * 0.7f
+        } else {
+            val dodge = p + (min(1f, p / 0.8f) - p) * 0.4f
+            dodge + (0.961f - dodge) * 0.6f
+        }
+    }
 
     /**
      * Feeds [ShadowEdgeShader] a stroke effect of [params] on a [width] x [height] pixel shape:
-     * edge style 0 and shadow style 0 for a capsule, style 1 for a circle. [edgeAlphaGain] scales
-     * the edge alpha and [edgeAngleOffset] (in turns) rotates the edge light.
+     * shadow style 0 for a capsule and style 1 for a circle; edge style 1 for a circle, and for a
+     * capsule edge style 2 when the libhwui framework stroke draws it ([framework], measured
+     * against the ColorOS 17 file manager bar) or style 0 for the AGSL drawable.
      */
     private fun Density.configureShadowEdge(
         shader: RuntimeShader,
@@ -334,8 +355,7 @@ object COUIMaterialEffect {
         weight: Float,
         isCapsule: Boolean,
         params: StrokeEffectParams,
-        edgeAlphaGain: Float = 1f,
-        edgeAngleOffset: Float = 0f,
+        framework: Boolean,
     ) {
         shader.setFloatUniform(
             "u_commonArray",
@@ -358,12 +378,16 @@ object COUIMaterialEffect {
         shader.setFloatUniform(
             "u_edgeArray",
             ShadowEdgeShader.edgeArray(
-                spec = if (isCapsule) ShadowEdgePresets.CapsuleEdge else ShadowEdgePresets.CircleEdge,
+                spec = when {
+                    !isCapsule -> ShadowEdgePresets.CircleEdge
+                    framework -> ShadowEdgePresets.WideCapsuleEdge
+                    else -> ShadowEdgePresets.CapsuleEdge
+                },
                 width = width,
                 height = height,
                 lineWidth = params.edgeWidth.dp.toPx(),
-                lineAlpha = params.edgeAlpha * edgeAlphaGain,
-                lineAngle = params.edgeAngle + edgeAngleOffset,
+                lineAlpha = params.edgeAlpha,
+                lineAngle = params.edgeAngle,
                 density = density,
             ),
         )
@@ -407,6 +431,7 @@ object COUIMaterialEffect {
         val spotlight = remember { SpotLightState() }
         val scope = rememberCoroutineScope()
         val stroke = type.stroke(isDark, enabled)
+        val contentLuminance = topBarFillLuminance(COUITheme.colorScheme.backgroundWithCard, isDark)
         val spotIntensity = type.spotLight.endIntensity(isDark)
         val spotBlend = type.spotLight.blendMode(isDark)
 
@@ -447,13 +472,13 @@ object COUIMaterialEffect {
                     radius = min(cornerRadius.toPx(), maxRadius)
                     weight = 3f
                 }
-                configureShadowEdge(shaders.first, size.width, size.height, radius, weight, isCapsule, stroke)
+                configureShadowEdge(shaders.first, size.width, size.height, radius, weight, isCapsule, stroke, framework = !type.drawable)
                 // The drawable material (CONTENT_CAPSULE_4..6) is the AGSL COUIShadowEdgeDrawable,
                 // drawn source-over in one pass; the others are framework strokes.
                 val framework = !type.drawable
                 if (framework) {
-                    configureShadowEdge(edgePass, size.width, size.height, radius, weight, isCapsule, stroke)
-                    splitFrameworkStroke(shadowPass = shaders.first, edgePass = edgePass)
+                    configureShadowEdge(edgePass, size.width, size.height, radius, weight, isCapsule, stroke, framework = true)
+                    splitFrameworkStroke(shadowPass = shaders.first, edgePass = edgePass, contentLuminance = contentLuminance)
                 }
                 val shadowBrush = shaders.first.asBrush()
                 val edgeBrush = if (framework) edgePass.asBrush() else null
@@ -472,8 +497,8 @@ object COUIMaterialEffect {
                         drawRect(brush = shaders.second.asBrush(), blendMode = spotBlend)
                     }
                     // The edge shader carries its own SDF mask.
-                    drawRect(shadowBrush)
                     if (edgeBrush != null) drawRect(edgeBrush, blendMode = FrameworkEdgeBlendMode)
+                    drawRect(shadowBrush, blendMode = if (edgeBrush != null) FrameworkShadowBlendMode else BlendMode.SrcOver)
                     drawContent()
                 }
             }

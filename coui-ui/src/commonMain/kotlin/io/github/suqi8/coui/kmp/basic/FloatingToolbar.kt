@@ -63,7 +63,10 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.suqi8.coui.kmp.effect.CausticColor2
+import io.github.suqi8.coui.kmp.effect.CausticShadowSpec
 import io.github.suqi8.coui.kmp.effect.FrameworkEdgeBlendMode
+import io.github.suqi8.coui.kmp.effect.FrameworkShadowBlendMode
 import io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled
 import io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop
 import io.github.suqi8.coui.kmp.effect.MaterialBackdropSpec
@@ -73,7 +76,10 @@ import io.github.suqi8.coui.kmp.effect.SpotLightState
 import io.github.suqi8.coui.kmp.effect.SpotLightType
 import io.github.suqi8.coui.kmp.effect.StrokeEffectParams
 import io.github.suqi8.coui.kmp.effect.TouchMotion
+import io.github.suqi8.coui.kmp.effect.causticLuminance
+import io.github.suqi8.coui.kmp.effect.causticShadow
 import io.github.suqi8.coui.kmp.effect.couiTouchMotion
+import io.github.suqi8.coui.kmp.effect.frameworkContentLuminance
 import io.github.suqi8.coui.kmp.effect.splitFrameworkStroke
 import io.github.suqi8.coui.kmp.icon.COUIIcons
 import io.github.suqi8.coui.kmp.icon.basic.More
@@ -90,15 +96,15 @@ import io.github.suqi8.coui.kmp.theme.LocalDismissState
 import io.github.suqi8.coui.kmp.utils.graphicsLayerWithOverflow
 import io.github.suqi8.coui.kmp.utils.layerOverflow
 import io.github.suqi8.coui.kmp.window.WindowListPopup
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * A [FloatingToolbar] capsule around free [content], arranged either horizontally or vertically:
@@ -250,7 +256,15 @@ internal fun FloatingToolbarCapsule(
         Modifier
             // dispatchTouchEvent -> COUISpotLightEffectDrawable.onTouchEvent, observed only.
             .popupSpotLightInput(spotLight, enabled = visible)
-            .floatingToolbarMaterial(shaders, spotLight, cornerRadius, cornerWeight, isDark, squircleEnabled)
+            .floatingToolbarMaterial(
+                shaders,
+                spotLight,
+                cornerRadius,
+                cornerWeight,
+                isDark,
+                squircleEnabled,
+                frameworkContentLuminance(color, COUITheme.colorScheme.backgroundWithCard),
+            )
     } else {
         Modifier
     }
@@ -287,6 +301,19 @@ internal fun FloatingToolbarCapsule(
             )
             .then(dividerMod)
             .then(shadowMod)
+            // COUIBottomFloatingToolbarMenuView: the caustic light (level 3, coui_caustic_color_2).
+            .then(
+                if (shaders != null) {
+                    Modifier.causticShadow(
+                        spec = CausticShadowSpec.Level3,
+                        color = CausticColor2,
+                        cornerRadius = cornerRadius,
+                        pageLuminance = causticLuminance(COUITheme.colorScheme.background),
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .then(backdropModifier ?: Modifier)
             .squircleBackground(
                 color = if (backdropModifier != null) Color.Transparent else color,
@@ -312,8 +339,8 @@ private class FloatingToolbarShaders(
  * `COUIBottomFloatingToolbarMenuView.onDraw` with the default framework material
  * (`mIsDrawableMaterialEffect` false): the `TYPE_BOTTOM_NAVIGATION` spotlight clipped to the
  * toolbar outline (`drawTouchEffectDrawable`, `canvas.clipPath(mBackgroundPath)`), then the
- * `TYPE_FRAMEWORK_CAPSULE_5` stroke the renderer adds (`updateStrokeEffect`): the inner shadow
- * source-over and the edge light with [FrameworkEdgeBlendMode]. The items are drawn above both.
+ * `TYPE_FRAMEWORK_CAPSULE_5` stroke the renderer adds (`updateStrokeEffect`): the edge light with
+ * [FrameworkEdgeBlendMode], then the inner shadow added on top. The items are drawn above both.
  * The outline and stroke uniforms are rebuilt only when the size changes.
  */
 private fun Modifier.floatingToolbarMaterial(
@@ -323,6 +350,7 @@ private fun Modifier.floatingToolbarMaterial(
     cornerWeight: Float,
     isDark: Boolean,
     squircleEnabled: Boolean,
+    contentLuminance: Float,
 ): Modifier = drawWithCache {
     val radius = min(cornerRadius.toPx(), min(size.width, size.height) / 2f)
     val stroke = if (isDark) FloatingToolbarStrokeDark else FloatingToolbarStrokeLight
@@ -341,7 +369,7 @@ private fun Modifier.floatingToolbarMaterial(
     val common = ShadowEdgeShader.commonArray(size.width, size.height, radius, weight)
     shaders.shadowPass.setFloatUniform("u_commonArray", common)
     shaders.edgePass.setFloatUniform("u_commonArray", common)
-    splitFrameworkStroke(shadowPass = shaders.shadowPass, edgePass = shaders.edgePass)
+    splitFrameworkStroke(shadowPass = shaders.shadowPass, edgePass = shaders.edgePass, contentLuminance = contentLuminance)
     val shadowBrush = shaders.shadowPass.asBrush()
     val edgeBrush = shaders.edgePass.asBrush()
     val outline = Path().apply {
@@ -366,8 +394,8 @@ private fun Modifier.floatingToolbarMaterial(
             }
         }
         // The edge shader carries its own SDF mask.
-        drawRect(shadowBrush)
         drawRect(edgeBrush, blendMode = FrameworkEdgeBlendMode)
+        drawRect(shadowBrush, blendMode = FrameworkShadowBlendMode)
         drawContent()
     }
 }

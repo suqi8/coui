@@ -17,10 +17,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.captionBar
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -87,7 +89,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import io.github.suqi8.coui.kmp.effect.COUIMaterialEffect
+import io.github.suqi8.coui.kmp.effect.CausticColor2
+import io.github.suqi8.coui.kmp.effect.CausticShadowSpec
 import io.github.suqi8.coui.kmp.effect.FrameworkEdgeBlendMode
+import io.github.suqi8.coui.kmp.effect.FrameworkShadowBlendMode
 import io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled
 import io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop
 import io.github.suqi8.coui.kmp.effect.MaterialBackdropProvider
@@ -99,7 +104,10 @@ import io.github.suqi8.coui.kmp.effect.SpotLightState
 import io.github.suqi8.coui.kmp.effect.SpotLightType
 import io.github.suqi8.coui.kmp.effect.StrokeEffectParams
 import io.github.suqi8.coui.kmp.effect.TouchMotion
+import io.github.suqi8.coui.kmp.effect.causticLuminance
+import io.github.suqi8.coui.kmp.effect.causticShadow
 import io.github.suqi8.coui.kmp.effect.couiTouchMotion
+import io.github.suqi8.coui.kmp.effect.frameworkContentLuminance
 import io.github.suqi8.coui.kmp.effect.splitFrameworkStroke
 import io.github.suqi8.coui.kmp.shader.RuntimeShader
 import io.github.suqi8.coui.kmp.shader.asBrush
@@ -109,20 +117,22 @@ import io.github.suqi8.coui.kmp.squircle.squircleBackground
 import io.github.suqi8.coui.kmp.squircle.squircleSurface
 import io.github.suqi8.coui.kmp.theme.COUIRoundCorner
 import io.github.suqi8.coui.kmp.theme.COUITheme
+import io.github.suqi8.coui.kmp.theme.PlatformDefaultFontFamily
 import io.github.suqi8.coui.kmp.utils.graphicsLayerWithOverflow
 import io.github.suqi8.coui.kmp.utils.layerOverflow
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
 
 /**
  * The COUI 17 floating navigation bar (`COUIBottomFloatingNavigationBar`): a 56dp capsule of 2 to 5
- * [FloatingNavigationBarItem]s, each 70 x 48dp with a 24dp icon over a 10dp label, floating 16dp
- * above the bottom inset, with an optional [expansion] view beside it.
+ * [FloatingNavigationBarItem]s, each 70 x 48dp with a 24dp icon over a 10dp label, floating 8dp
+ * above the system navigation bar (16dp above the screen edge without one, see
+ * [FloatingNavigationBarDefaults.bottomInsets]), with an optional [expansion] view beside it.
  *
  * - **Selection**: tapping an item selects it, and sliding a finger across the capsule selects the
  *   item under it as it goes (the selection follows the finger); the item the finger ends on is
@@ -269,9 +279,7 @@ fun FloatingNavigationBar(
             .fillMaxWidth()
             .then(
                 if (defaultWindowInsetsPadding) {
-                    Modifier
-                        .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-                        .windowInsetsPadding(WindowInsets.captionBar.only(WindowInsetsSides.Bottom))
+                    Modifier.windowInsetsPadding(FloatingNavigationBarDefaults.bottomInsets())
                 } else {
                     Modifier
                 },
@@ -462,6 +470,7 @@ internal fun FloatingNavigationBarCapsule(
     content: @Composable () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val strokeContentLuminance = frameworkContentLuminance(color, COUITheme.colorScheme.backgroundWithCard)
     val reorderToken = state.reorderToken
     LaunchedEffect(reorderToken) {
         if (!state.reorderPending) return@LaunchedEffect
@@ -530,6 +539,20 @@ internal fun FloatingNavigationBarCapsule(
             // icon can rise out of the capsule like COUI's overlay floating icon.
             Box(
                 modifier = Modifier
+                    // BaseBottomFloatingMenuView: the caustic light (level 4, coui_caustic_color_2)
+                    // behind the capsule, outside its offscreen layer.
+                    .then(
+                        if (shaders != null) {
+                            Modifier.causticShadow(
+                                spec = CausticShadowSpec.Level4,
+                                color = CausticColor2,
+                                cornerRadius = cornerRadius,
+                                pageLuminance = causticLuminance(COUITheme.colorScheme.background),
+                            )
+                        } else {
+                            Modifier
+                        },
+                    )
                     .then(
                         if (showDivider) {
                             Modifier
@@ -550,7 +573,7 @@ internal fun FloatingNavigationBarCapsule(
                                 val radius = min(cornerRadius.toPx(), min(size.width, size.height) / 2f)
                                 configureFloatingNavigationBarEdge(shaders.first, size.width, size.height, radius, stroke)
                                 configureFloatingNavigationBarEdge(edgePass, size.width, size.height, radius, stroke)
-                                splitFrameworkStroke(shadowPass = shaders.first, edgePass = edgePass)
+                                splitFrameworkStroke(shadowPass = shaders.first, edgePass = edgePass, contentLuminance = strokeContentLuminance)
                                 val shadowBrush = shaders.first.asBrush()
                                 val edgeBrush = edgePass.asBrush()
                                 onDrawWithContent {
@@ -570,8 +593,8 @@ internal fun FloatingNavigationBarCapsule(
                                         drawRect(brush = shaders.second.asBrush(), blendMode = spotType.blendMode(isDark))
                                     }
                                     // The edge shader carries its own SDF mask.
-                                    drawRect(shadowBrush)
                                     drawRect(edgeBrush, blendMode = FrameworkEdgeBlendMode)
+                                    drawRect(shadowBrush, blendMode = FrameworkShadowBlendMode)
                                     drawContent()
                                 }
                             }
@@ -744,6 +767,9 @@ internal fun FloatingNavigationBarCapsule(
  * @param onClick The callback when the item is tapped, or when a slide across the bar ends on it.
  * @param icon The icon of the item, tinted with the item's content color (an unspecified color
  *   leaves it untinted).
+ * @param selectedIcon The icon shown while the item is selected, including while a slide rests on
+ *   it. ColorOS 17 apps pair an outline [icon] with a filled selected icon (the file manager's
+ *   `ic_main_recent` / `ic_main_recent_selected`); it defaults to [icon].
  * @param label The label of the item.
  * @param modifier The modifier to be applied to the [FloatingNavigationBarItem].
  * @param enabled Whether the item is enabled. A disabled item ignores taps and slides and hides its badge.
@@ -761,6 +787,7 @@ fun FloatingNavigationBarItem(
     icon: ImageVector,
     label: String,
     modifier: Modifier = Modifier,
+    selectedIcon: ImageVector = icon,
     enabled: Boolean = true,
     largeIcon: Boolean = false,
     badge: Int? = null,
@@ -783,6 +810,7 @@ fun FloatingNavigationBarItem(
     val density = LocalDensity.current
     val labelStyle = remember(density) {
         TextStyle(
+            fontFamily = PlatformDefaultFontFamily,
             fontSize = with(density) { FloatingNavigationBarDefaults.LabelTextSize.toSp() },
             fontWeight = FontWeight.Medium,
             // An unspaced TextView line: the font metrics height, 1.1719em for Roboto.
@@ -867,7 +895,7 @@ fun FloatingNavigationBarItem(
             },
         content = {
             Image(
-                imageVector = icon,
+                imageVector = if (shownSelected) selectedIcon else icon,
                 contentDescription = null,
                 colorFilter = if (contentColor.isSpecified) ColorFilter.tint(contentColor) else null,
             )
@@ -984,6 +1012,25 @@ object FloatingNavigationBarDefaults {
      * coui_bottom_floating_navigation_bar_min_height_without_padding_vertical container.
      */
     val VerticalOutSidePadding = 16.dp
+
+    /**
+     * The distance between the capsule and the system navigation bar
+     * (coui_bottom_floating_navigation_bar_menu_to_screen_navi_distance).
+     */
+    val NavigationBarDistance = 8.dp
+
+    /**
+     * The bottom insets the bar pads itself by when `defaultWindowInsetsPadding` is on: the
+     * navigation and caption bars less the part of the 16dp [VerticalOutSidePadding] beyond
+     * [NavigationBarDistance], so the capsule rests [NavigationBarDistance] above a navigation bar
+     * and 16dp above the screen edge without one. ColorOS apps pad the bar by
+     * `max(0, inset - ((88dp - 56dp) / 2 - 8dp))` (the file manager's `NavigationTabView.v`).
+     */
+    @Composable
+    fun bottomInsets(): WindowInsets = WindowInsets.navigationBars
+        .union(WindowInsets.captionBar)
+        .only(WindowInsetsSides.Bottom)
+        .exclude(WindowInsets(bottom = VerticalOutSidePadding - NavigationBarDistance))
 
     /**
      * The blur radius of the drop shadow: the COUI 17 caustic shadow
@@ -1197,7 +1244,7 @@ internal fun Density.configureFloatingNavigationBarEdge(
     shader.setFloatUniform(
         "u_edgeArray",
         ShadowEdgeShader.edgeArray(
-            spec = ShadowEdgePresets.CapsuleEdge,
+            spec = ShadowEdgePresets.WideCapsuleEdge,
             width = width,
             height = height,
             lineWidth = params.edgeWidth.dp.toPx(),

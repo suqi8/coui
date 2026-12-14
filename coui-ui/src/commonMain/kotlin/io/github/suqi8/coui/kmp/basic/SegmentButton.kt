@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import io.github.suqi8.coui.kmp.effect.COUIMaterialEffect
 import io.github.suqi8.coui.kmp.effect.FrameworkEdgeBlendMode
+import io.github.suqi8.coui.kmp.effect.FrameworkShadowBlendMode
 import io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop
 import io.github.suqi8.coui.kmp.effect.MaterialBackdropSpec
 import io.github.suqi8.coui.kmp.effect.ShadowEdgePresets
@@ -87,6 +88,7 @@ import io.github.suqi8.coui.kmp.effect.TouchMotion
 import io.github.suqi8.coui.kmp.effect.couiFocusStroke
 import io.github.suqi8.coui.kmp.effect.couiPressScale
 import io.github.suqi8.coui.kmp.effect.couiTouchMotion
+import io.github.suqi8.coui.kmp.effect.frameworkContentLuminance
 import io.github.suqi8.coui.kmp.effect.pressSpring
 import io.github.suqi8.coui.kmp.effect.splitFrameworkStroke
 import io.github.suqi8.coui.kmp.shader.RuntimeShader
@@ -100,14 +102,14 @@ import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.utils.COUILayoutGrid
 import io.github.suqi8.coui.kmp.utils.CouiHapticEffect
 import io.github.suqi8.coui.kmp.utils.rememberCouiHaptic
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /**
  * A [SegmentButton] (segmented control) with COUI style, ported from COUI 17
@@ -230,6 +232,7 @@ fun SegmentButton(
         null
     }
     val trackColor = if (backdropModifier != null) Color.Transparent else colors.backgroundColor
+    val trackContentLuminance = frameworkContentLuminance(colors.backgroundColor, COUITheme.colorScheme.backgroundWithCard)
     val trackStroke = if (isDark) TrackStrokeDark else TrackStrokeLight
     val indicatorStroke = if (isDark) IndicatorStrokeDark else IndicatorStrokeLight
     val spotType = SpotLightType.Capsule2
@@ -399,9 +402,9 @@ fun SegmentButton(
                 if (shaders != null && size.width > 0f && size.height > 0f) {
                     // applyInnerShadowStrokeParams: TYPE_FRAMEWORK_CAPSULE_6 on a weight-1.0
                     // capsule (applyMaterialEffect corner params), split into its two passes.
-                    configureStroke(shaders.trackShadow, size, size.height / 2f, TrackStrokeWeight, trackStroke, withShadow = true)
-                    configureStroke(shaders.trackEdge, size, size.height / 2f, TrackStrokeWeight, trackStroke, withShadow = true)
-                    splitFrameworkStroke(shadowPass = shaders.trackShadow, edgePass = shaders.trackEdge)
+                    configureStroke(shaders.trackShadow, size, size.height / 2f, TrackStrokeWeight, trackStroke, withShadow = true, framework = true)
+                    configureStroke(shaders.trackEdge, size, size.height / 2f, TrackStrokeWeight, trackStroke, withShadow = true, framework = true)
+                    splitFrameworkStroke(shadowPass = shaders.trackShadow, edgePass = shaders.trackEdge, contentLuminance = trackContentLuminance)
                     trackShadowBrush = shaders.trackShadow.asBrush()
                     trackEdgeBrush = shaders.trackEdge.asBrush()
                 } else {
@@ -414,8 +417,8 @@ fun SegmentButton(
                     // onDraw: the track fill (skipped while the backdrop blur fills the track).
                     if (trackColor.alpha > 0f) drawPath(trackPath, trackColor)
                     if (trackShadowBrush != null && trackEdgeBrush != null) {
-                        drawRect(trackShadowBrush)
                         drawRect(trackEdgeBrush, blendMode = FrameworkEdgeBlendMode)
+                        drawRect(trackShadowBrush, blendMode = FrameworkShadowBlendMode)
                     }
                     val rect = state.indicatorRect(size.width)
                     if (rect.width > 0f && rect.height > 0f) {
@@ -543,6 +546,7 @@ private fun Density.configureStroke(
     weight: Float,
     params: StrokeEffectParams,
     withShadow: Boolean,
+    framework: Boolean = false,
 ) {
     shader.setFloatUniform("u_commonArray", ShadowEdgeShader.commonArray(size.width, size.height, cornerRadius, weight))
     shader.setFloatUniform("u_shadow", if (withShadow) 1f else 0f)
@@ -562,7 +566,7 @@ private fun Density.configureStroke(
     shader.setFloatUniform(
         "u_edgeArray",
         ShadowEdgeShader.edgeArray(
-            spec = ShadowEdgePresets.CapsuleEdge,
+            spec = if (framework) ShadowEdgePresets.WideCapsuleEdge else ShadowEdgePresets.CapsuleEdge,
             width = size.width,
             height = size.height,
             lineWidth = params.edgeWidth.dp.toPx(),

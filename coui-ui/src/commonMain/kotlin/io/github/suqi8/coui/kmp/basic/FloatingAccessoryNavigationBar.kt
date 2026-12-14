@@ -57,7 +57,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.suqi8.coui.kmp.effect.COUIMaterialEffect
+import io.github.suqi8.coui.kmp.effect.CausticColor2
+import io.github.suqi8.coui.kmp.effect.CausticShadowSpec
 import io.github.suqi8.coui.kmp.effect.FrameworkEdgeBlendMode
+import io.github.suqi8.coui.kmp.effect.FrameworkShadowBlendMode
 import io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled
 import io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop
 import io.github.suqi8.coui.kmp.effect.ShadowEdgeShader
@@ -65,19 +68,22 @@ import io.github.suqi8.coui.kmp.effect.SpotLightShader
 import io.github.suqi8.coui.kmp.effect.SpotLightState
 import io.github.suqi8.coui.kmp.effect.SpotLightType
 import io.github.suqi8.coui.kmp.effect.TouchMotion
+import io.github.suqi8.coui.kmp.effect.causticLuminance
+import io.github.suqi8.coui.kmp.effect.causticShadow
 import io.github.suqi8.coui.kmp.effect.couiTouchMotion
+import io.github.suqi8.coui.kmp.effect.frameworkContentLuminance
 import io.github.suqi8.coui.kmp.effect.splitFrameworkStroke
 import io.github.suqi8.coui.kmp.shader.RuntimeShader
 import io.github.suqi8.coui.kmp.shader.asBrush
 import io.github.suqi8.coui.kmp.shader.isRuntimeShaderSupported
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.utils.graphicsLayerWithOverflow
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
 
 /**
  * The COUI 17 floating navigation bar with accessories (`COUIBottomFloatingAccessoryNavigationBar`):
@@ -211,9 +217,7 @@ fun FloatingAccessoryNavigationBar(
             .fillMaxWidth()
             .then(
                 if (defaultWindowInsetsPadding) {
-                    Modifier
-                        .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-                        .windowInsetsPadding(WindowInsets.captionBar.only(WindowInsetsSides.Bottom))
+                    Modifier.windowInsetsPadding(FloatingNavigationBarDefaults.bottomInsets())
                 } else {
                     Modifier
                 },
@@ -467,6 +471,8 @@ fun FloatingNavigationBarAccessory(
         Modifier
     }
     val fill = if (backdropProvider != null) Color.Transparent else color
+    // The fill the framework stroke blends into.
+    val strokeContentLuminance = frameworkContentLuminance(color, COUITheme.colorScheme.backgroundWithCard)
     val shaders = remember(materialEffect) {
         if (materialEffect && isRuntimeShaderSupported()) {
             Triple(RuntimeShader(ShadowEdgeShader.Source), RuntimeShader(ShadowEdgeShader.Source), RuntimeShader(SpotLightShader.Source))
@@ -492,6 +498,19 @@ fun FloatingNavigationBarAccessory(
             .size(FloatingAccessoryNavigationBarDefaults.AccessorySize)
             .couiTouchMotion(interactionSource = interactionSource, enabled = touchMotionEnabled)
             .then(if (shadowElevation > 0.dp) Modifier.dropShadow(shape = CircleShape, shadow = floatingNavigationBarShadow(shadowElevation)) else Modifier)
+            // COUIBottomFloatingAccessoryView: the caustic light (level 5, coui_caustic_color_2).
+            .then(
+                if (shaders != null) {
+                    Modifier.causticShadow(
+                        spec = CausticShadowSpec.Level5,
+                        color = CausticColor2,
+                        cornerRadius = FloatingAccessoryNavigationBarDefaults.AccessorySize / 2,
+                        pageLuminance = causticLuminance(COUITheme.colorScheme.background),
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .then(backdropModifier)
             .clip(CircleShape)
             .background(fill)
@@ -502,7 +521,7 @@ fun FloatingNavigationBarAccessory(
                             val radius = min(size.width, size.height) / 2f
                             configureFloatingNavigationBarEdge(shaders.first, size.width, size.height, radius, stroke)
                             configureFloatingNavigationBarEdge(shaders.second, size.width, size.height, radius, stroke)
-                            splitFrameworkStroke(shadowPass = shaders.first, edgePass = shaders.second)
+                            splitFrameworkStroke(shadowPass = shaders.first, edgePass = shaders.second, contentLuminance = strokeContentLuminance)
                             val shadowBrush = shaders.first.asBrush()
                             val edgeBrush = shaders.second.asBrush()
                             onDrawWithContent {
@@ -519,8 +538,8 @@ fun FloatingNavigationBarAccessory(
                                     )
                                     drawRect(brush = shaders.third.asBrush(), blendMode = spotType.blendMode(isDark))
                                 }
-                                drawRect(shadowBrush)
                                 drawRect(edgeBrush, blendMode = FrameworkEdgeBlendMode)
+                                drawRect(shadowBrush, blendMode = FrameworkShadowBlendMode)
                                 drawContent()
                             }
                         }

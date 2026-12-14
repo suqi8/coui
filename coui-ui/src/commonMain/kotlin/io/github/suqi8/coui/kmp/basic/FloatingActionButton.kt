@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -61,11 +62,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.suqi8.coui.kmp.effect.CausticShadowSpec
 import io.github.suqi8.coui.kmp.effect.ContentButtonMaterialType
 import io.github.suqi8.coui.kmp.effect.FrameworkEdgeBlendMode
+import io.github.suqi8.coui.kmp.effect.FrameworkShadowBlendMode
 import io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled
 import io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop
 import io.github.suqi8.coui.kmp.effect.MaterialBackdropSpec
@@ -75,8 +79,12 @@ import io.github.suqi8.coui.kmp.effect.SpotLightShader
 import io.github.suqi8.coui.kmp.effect.SpotLightState
 import io.github.suqi8.coui.kmp.effect.SpotLightType
 import io.github.suqi8.coui.kmp.effect.StrokeEffectParams
+import io.github.suqi8.coui.kmp.effect.causticLuminance
+import io.github.suqi8.coui.kmp.effect.causticShadow
+import io.github.suqi8.coui.kmp.effect.convertCausticShadowColor
 import io.github.suqi8.coui.kmp.effect.couiFocusStroke
 import io.github.suqi8.coui.kmp.effect.couiTouchMotion
+import io.github.suqi8.coui.kmp.effect.frameworkContentLuminance
 import io.github.suqi8.coui.kmp.effect.splitFrameworkStroke
 import io.github.suqi8.coui.kmp.interfaces.HoldDownObserver
 import io.github.suqi8.coui.kmp.shader.RuntimeShader
@@ -87,11 +95,11 @@ import io.github.suqi8.coui.kmp.theme.LocalContentColor
 import io.github.suqi8.coui.kmp.utils.CouiHapticEffect
 import io.github.suqi8.coui.kmp.utils.graphicsLayerWithOverflow
 import io.github.suqi8.coui.kmp.utils.rememberCouiHaptic
+import kotlin.math.min
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.min
 
 /**
  * A [FloatingActionButton] component with COUI style, after the main button of COUI 17
@@ -138,9 +146,11 @@ import kotlin.math.min
  * @param contentColor The [LocalContentColor] provided to [content] (COUI draws the icon in
  *   `couiColorLabelOnColor`).
  * @param shadowElevation The OPlus shadow elevation of the [FloatingActionButton]; 0dp removes the
- *   shadow (COUI `fabNeedElevation = false`).
- * @param shadowColor The color of the shadow glow. Defaults to [containerColor] at the COUI shadow
- *   alpha.
+ *   shadow (COUI `fabNeedElevation = false`). With the material effect on, COUI 17 swaps the glow
+ *   for a small black shadow and the caustic light (`COUIFABShadowUtils.setOuterShadowEffect`), and
+ *   only 0dp still matters.
+ * @param shadowColor The color of the shadow glow without the material effect. Defaults to
+ *   [containerColor] at the COUI shadow alpha.
  * @param minWidth The minimum width of the [FloatingActionButton].
  * @param minHeight The minimum height of the [FloatingActionButton].
  * @param interactionSource The [MutableInteractionSource] to be used for the [FloatingActionButton].
@@ -223,7 +233,10 @@ fun FloatingActionButton(
 
     // OPlus light-source shadow: the spot offset depends on where the button sits below the light.
     val centerYInWindow = remember { mutableFloatStateOf(Float.NaN) }
-    val shadowModifier = if (shadowElevation > 0.dp) {
+    val shadowModifier = if (shadowElevation > 0.dp && materialActive) {
+        // COUIFABShadowUtils with the material caustic shadow: a black shadow instead of the glow.
+        Modifier.dropShadow(shape, FloatingActionButtonDefaults.MaterialShadow)
+    } else if (shadowElevation > 0.dp) {
         Modifier.dropShadow(shape) {
             val elevation = shadowElevation.toPx()
             val centerY = centerYInWindow.floatValue.takeUnless { it.isNaN() } ?: 0f
@@ -273,6 +286,25 @@ fun FloatingActionButton(
             // COUIFloatingButton's TYPE_OUTER COUIStrokeDrawable, a capsule around the main button.
             .couiFocusStroke(interactionSource = interactionSource, shape = shape, enabled = interactive)
             .then(shadowModifier)
+            // COUIFABShadowUtils: the caustic light (level 6) in the button's own hue,
+            // convertCausticShadowColor(color) at coui_caustic_shadow_color_alpha_caustic_fab.
+            .then(
+                if (materialActive && shadowElevation > 0.dp) {
+                    Modifier.causticShadow(
+                        spec = CausticShadowSpec.Level6Fab,
+                        // getMainFloatingButtonBackgroundColorInt: the button colour, not the transparent
+                        // fill a material backdrop leaves.
+                        color = convertCausticShadowColor(
+                            if (enabled) containerColor else disabledContainerColor,
+                            FloatingActionButtonDefaults.CausticAlpha,
+                        ),
+                        cornerRadius = FloatingActionButtonDefaults.CausticCornerRadius,
+                        pageLuminance = causticLuminance(COUITheme.colorScheme.background),
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .then(backdropModifier ?: Modifier)
             .clip(shape)
             .then(
@@ -285,7 +317,7 @@ fun FloatingActionButton(
                 },
             )
             .background(fillColor)
-            .then(if (materialActive) Modifier.fabMaterialStroke(isDark, enabled) else Modifier)
+            .then(if (materialActive) Modifier.fabMaterialStroke(isDark, enabled, frameworkContentLuminance(fillColor, COUITheme.colorScheme.backgroundWithCard)) else Modifier)
             .then(hapticModifier)
             .clickable(
                 interactionSource = interactionSource,
@@ -308,7 +340,7 @@ fun FloatingActionButton(
  * Drawn over the fill and below the icon.
  */
 @Composable
-private fun Modifier.fabMaterialStroke(isDark: Boolean, enabled: Boolean): Modifier {
+private fun Modifier.fabMaterialStroke(isDark: Boolean, enabled: Boolean, contentLuminance: Float): Modifier {
     val shader = remember { RuntimeShader(ShadowEdgeShader.Source) }
     // The edge-light pass of the framework stroke (see FrameworkEdgeBlendMode).
     val edgePass = remember { RuntimeShader(ShadowEdgeShader.Source) }
@@ -347,13 +379,13 @@ private fun Modifier.fabMaterialStroke(isDark: Boolean, enabled: Boolean): Modif
                 ),
             )
         }
-        splitFrameworkStroke(shadowPass = shader, edgePass = edgePass)
+        splitFrameworkStroke(shadowPass = shader, edgePass = edgePass, contentLuminance = contentLuminance)
         val shadowBrush = shader.asBrush()
         val edgeBrush = edgePass.asBrush()
         onDrawWithContent {
             // The edge shader carries its own SDF mask.
-            drawRect(shadowBrush)
             drawRect(edgeBrush, blendMode = FrameworkEdgeBlendMode)
+            drawRect(shadowBrush, blendMode = FrameworkShadowBlendMode)
             drawContent()
         }
     }
@@ -438,6 +470,25 @@ private val FabStrokeDisabledDark = StrokeEffectParams(0.12f, 2.5f, 0f, 0.09f, 0
 
 /** Contains default values used by [FloatingActionButton]. */
 object FloatingActionButtonDefaults {
+    /** The caustic light alpha, coui_caustic_shadow_color_alpha_caustic_fab (153). */
+    internal const val CausticAlpha = 153f / 255f
+
+    /** The caustic shape's corner radius: the button's capsule (clamped to half its height). */
+    internal val CausticCornerRadius = 1000.dp
+
+    /**
+     * The shadow of a material button (`COUIFABShadowUtils`, `ShadowUtils.setElevationToViewFromOPlusView`):
+     * coui_shadow_elevation_caustic_fab 8dp at black 30/255 (coui_shadow_color_alpha_caustic_fab),
+     * lit from 600dp above by a 600dp light. Fitted to the ColorOS 17 notes button: a Gaussian of
+     * sigma 5.4dp moved down 10.3dp, nothing above the button.
+     */
+    internal val MaterialShadow = Shadow(
+        radius = 9.dp,
+        color = Color.Black,
+        offset = DpOffset(0.dp, 10.dp),
+        alpha = 30f / 255f,
+    )
+
     /** The default minimum width of the [FloatingActionButton] (COUI coui_floating_button_size). */
     val MinWidth = 56.dp
 
@@ -968,25 +1019,39 @@ private fun ExpandableFabLabel(
     Box(
         modifier = modifier
             .onGloballyPositioned { centerYInWindow.floatValue = it.positionInWindow().y + it.size.height / 2f }
-            .dropShadow(CircleShape) {
-                val elevation = FloatingActionButtonDefaults.ShadowElevation.toPx()
-                val centerY = centerYInWindow.floatValue.takeUnless { it.isNaN() } ?: 0f
-                radius = FloatingActionButtonDefaults.shadowPenumbra(FloatingActionButtonDefaults.ShadowElevation).toPx()
-                offset = Offset(
-                    x = 0f,
-                    y = fabSpotShadowOffsetY(
-                        centerY = centerY,
-                        elevation = elevation,
-                        lightY = FloatingActionButtonDefaults.ShadowLightY.toPx(),
-                        lightZ = FloatingActionButtonDefaults.ShadowLightZ.toPx(),
-                    ),
-                )
-                color = shadowColor.copy(alpha = FloatingActionButtonDefaults.ShadowAlpha)
-            }
+            .then(
+                if (materialActive) {
+                    // COUIFloatingButtonLabel: setOuterShadowEffect on the child button too.
+                    Modifier
+                        .dropShadow(CircleShape, FloatingActionButtonDefaults.MaterialShadow)
+                        .causticShadow(
+                            spec = CausticShadowSpec.Level6Fab,
+                            color = convertCausticShadowColor(fill, FloatingActionButtonDefaults.CausticAlpha),
+                            cornerRadius = FloatingActionButtonDefaults.CausticCornerRadius,
+                            pageLuminance = causticLuminance(COUITheme.colorScheme.background),
+                        )
+                } else {
+                    Modifier.dropShadow(CircleShape) {
+                        val elevation = FloatingActionButtonDefaults.ShadowElevation.toPx()
+                        val centerY = centerYInWindow.floatValue.takeUnless { it.isNaN() } ?: 0f
+                        radius = FloatingActionButtonDefaults.shadowPenumbra(FloatingActionButtonDefaults.ShadowElevation).toPx()
+                        offset = Offset(
+                            x = 0f,
+                            y = fabSpotShadowOffsetY(
+                                centerY = centerY,
+                                elevation = elevation,
+                                lightY = FloatingActionButtonDefaults.ShadowLightY.toPx(),
+                                lightZ = FloatingActionButtonDefaults.ShadowLightZ.toPx(),
+                            ),
+                        )
+                        color = shadowColor.copy(alpha = FloatingActionButtonDefaults.ShadowAlpha)
+                    }
+                },
+            )
             .then(backdropModifier ?: Modifier)
             .clip(CircleShape)
             .background(if (backdropModifier != null) Color.Transparent else fill)
-            .then(if (materialActive) Modifier.fabLabelMaterialStroke(isDark) else Modifier)
+            .then(if (materialActive) Modifier.fabLabelMaterialStroke(isDark, frameworkContentLuminance(fill, COUITheme.colorScheme.backgroundWithCard)) else Modifier)
             .clickable(
                 interactionSource = null,
                 indication = null,
@@ -1014,7 +1079,7 @@ private fun ExpandableFabLabel(
  * `COUIFloatingButtonLabel.ensureStrokeEffect` keeps the enabled preset when the label is disabled.
  */
 @Composable
-private fun Modifier.fabLabelMaterialStroke(isDark: Boolean): Modifier {
+private fun Modifier.fabLabelMaterialStroke(isDark: Boolean, contentLuminance: Float): Modifier {
     val shadowPass = remember { RuntimeShader(ShadowEdgeShader.Source) }
     val edgePass = remember { RuntimeShader(ShadowEdgeShader.Source) }
     val params = if (isDark) ShadowEdgePresets.ContentCapsule1Dark else ShadowEdgePresets.ContentCapsule1Light
@@ -1025,13 +1090,13 @@ private fun Modifier.fabLabelMaterialStroke(isDark: Boolean): Modifier {
         val common = ShadowEdgeShader.commonArray(size.width, size.height, radius, weight = FabCornerWeight)
         shadowPass.setFloatUniform("u_commonArray", common)
         edgePass.setFloatUniform("u_commonArray", common)
-        splitFrameworkStroke(shadowPass = shadowPass, edgePass = edgePass)
+        splitFrameworkStroke(shadowPass = shadowPass, edgePass = edgePass, contentLuminance = contentLuminance)
         val shadowBrush = shadowPass.asBrush()
         val edgeBrush = edgePass.asBrush()
         onDrawWithContent {
             // The edge shader carries its own SDF mask.
-            drawRect(shadowBrush)
             drawRect(edgeBrush, blendMode = FrameworkEdgeBlendMode)
+            drawRect(shadowBrush, blendMode = FrameworkShadowBlendMode)
             drawContent()
         }
     }

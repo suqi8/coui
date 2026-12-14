@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import io.github.suqi8.coui.kmp.effect.MaterialBlurBlendMode
 import io.github.suqi8.coui.kmp.effect.MaterialBlurProvider
 import io.github.suqi8.coui.kmp.effect.MaterialBlurSpec
+import io.github.suqi8.coui.kmp.theme.PlatformDefaultFontFamily
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.min
@@ -139,6 +140,7 @@ fun CameraMenuButton(
             )
             val labelStyle = remember(density, colors.labelColor) {
                 TextStyle(
+                    fontFamily = PlatformDefaultFontFamily,
                     color = colors.labelColor,
                     fontSize = (CameraMenuButtonDefaults.LabelTextSize.value / density.fontScale).sp,
                     fontWeight = FontWeight.Medium,

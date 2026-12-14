@@ -61,6 +61,7 @@ import io.github.suqi8.coui.kmp.effect.MaterialBlurBlendMode
 import io.github.suqi8.coui.kmp.effect.MaterialBlurProvider
 import io.github.suqi8.coui.kmp.effect.MaterialBlurSpec
 import io.github.suqi8.coui.kmp.shader.isRenderEffectSupported
+import io.github.suqi8.coui.kmp.theme.PlatformDefaultFontFamily
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.ceil
@@ -250,6 +251,7 @@ fun CameraShutterButton(
     val shownLabel = labelHolder[0]
     val labelStyle = remember(density, colors.timerLabelColor, colors.timerLabelShadowColor) {
         TextStyle(
+            fontFamily = PlatformDefaultFontFamily,
             color = colors.timerLabelColor,
             fontSize = (CameraShutterDefaults.TimerTextSize.value / density.fontScale).sp,
             fontWeight = FontWeight(TIMER_FONT_WEIGHT),

@@ -128,6 +128,7 @@ import io.github.suqi8.coui.kmp.theme.COUIFontScale
 import io.github.suqi8.coui.kmp.theme.COUIRoundCorner
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.theme.LocalContentColor
+import io.github.suqi8.coui.kmp.theme.PlatformDefaultFontFamily
 import io.github.suqi8.coui.kmp.utils.COUILayoutGrid
 import io.github.suqi8.coui.kmp.utils.graphicsLayerWithOverflow
 import io.github.suqi8.coui.kmp.utils.hasFocusReassignBug
@@ -1113,7 +1114,7 @@ fun InputField(
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         val mergedLabelStyle = remember(textStyle) {
-                            TextStyle(fontSize = SearchBarDefaults.InputFieldFontSize).merge(textStyle)
+                            TextStyle(fontFamily = PlatformDefaultFontFamily, fontSize = SearchBarDefaults.InputFieldFontSize).merge(textStyle)
                         }
                         // Hint text: coui_search_view_hint_color_selector, couiColorLabelSecondary
                         // and couiColorLabelTertiary while disabled. The edit text is single line,

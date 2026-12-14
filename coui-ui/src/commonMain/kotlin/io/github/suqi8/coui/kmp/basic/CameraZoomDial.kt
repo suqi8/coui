@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.suqi8.coui.kmp.theme.PlatformDefaultFontFamily
 import io.github.suqi8.coui.kmp.utils.CouiHapticEffect
 import io.github.suqi8.coui.kmp.utils.rememberCouiHaptic
 import kotlinx.coroutines.CoroutineScope
@@ -194,6 +195,7 @@ fun CameraZoomDial(
 
     val labelStyle = remember(density, colors.labelColor) {
         TextStyle(
+            fontFamily = PlatformDefaultFontFamily,
             color = colors.labelColor,
             fontSize = (CameraZoomDialDefaults.LabelTextSize.value / density.fontScale).sp,
             fontWeight = LabelFontWeight,
@@ -201,6 +203,7 @@ fun CameraZoomDial(
     }
     val valueStyle = remember(density, colors.valueColor) {
         TextStyle(
+            fontFamily = PlatformDefaultFontFamily,
             color = colors.valueColor,
             fontSize = (CameraZoomDialDefaults.ValueTextSize.value / density.fontScale).sp,
             fontWeight = FontWeight.Bold,

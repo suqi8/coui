@@ -4,6 +4,8 @@ package io.github.suqi8.coui.kmp.effect
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import io.github.suqi8.coui.kmp.shader.RuntimeShader
 import kotlin.math.max
 
@@ -25,6 +27,13 @@ internal object ShadowEdgeShader {
         uniform float u_shadowArray[16];
         uniform float u_edge;
         uniform float u_edgeArray[16];
+        // Framework strokes (libhwui OplusMaterialEffectShader) blend into the rendered content
+        // instead of drawing source-over, in two passes (see splitFrameworkStroke): 1 = the edge as
+        // a colour-dodge factor on the raw content, drawn first; 2 = everything added after it (the
+        // inner shadow, faded out under the line, and the edgeImprove lift).
+        uniform float u_framework;
+        uniform float u_shadowGain;
+        uniform float u_edgeLift;
 
         const float EPS = 1e-6;
         const float EFFECT_PARAM_THRESHOLD = 0.001;
@@ -214,6 +223,12 @@ internal object ShadowEdgeShader {
             float n = clamp((noise(uv_pos) - .5) * 0.01 + .5, 0., 1.);
             fadeAlpha = clamp(softLight(n, fadeAlpha), 0.0, 1.0);
 
+            if (u_framework > 1.5) {
+                // blendShadowColor: mix(c, c + fadeColor, fadeAlpha) with the alpha damped by the
+                // content gray (u_shadowGain), i.e. fadeColor * fadeAlpha added (BlendMode.Plus).
+                return vec4(uFadeColor * fadeAlpha * u_shadowGain, 1.0);
+            }
+
             vec4 fadeColor = vec4(uFadeColor, fadeAlpha);
             fadeColor.rgb *= fadeColor.a;
 
@@ -270,6 +285,21 @@ internal object ShadowEdgeShader {
             lineFarAlpha *= lineFarSdf;
 
             float lineAlpha = clamp(lineNearAlpha + lineFarAlpha, 0., 1.);
+
+            if (u_framework > 1.5) {
+                // blendEdge mixes the shadowed colour towards a line colour built from rawColor, the
+                // content before the inner shadow: under the line the shadow keeps (1 - lineAlpha)
+                // of its weight, and the edgeImprove term 2 * L * lineAlpha * edgeImprove is added.
+                // color holds only the shadow term here (BlendMode.Plus).
+                return vec4(color.rgb * (1.0 - lineAlpha) + 2.0 * uRectLineColor * lineAlpha * u_edgeLift, 1.0);
+            }
+            if (u_framework > 0.5) {
+                // blendEdge: mix(c, 2 * (c + edgeImprove) * L, lineAlpha) for a line colour over
+                // 0.5 is c * (1 + k) with k = lineAlpha * (2L - 1), plus the edgeImprove term of
+                // pass 2; drawn as the colour-dodge factor k / (1 + k) (BlendMode.ColorDodge: d / (1 - s)).
+                vec3 k = lineAlpha * (2.0 * uRectLineColor - 1.0);
+                return vec4(k / (1.0 + k), 1.0);
+            }
 
             vec4 rectLineColor = vec4(uRectLineColor, lineAlpha);
             rectLineColor.rgb *= rectLineColor.a;
@@ -536,22 +566,55 @@ internal class StrokeEffectParams(
  * The blend mode of the edge light of a framework stroke effect: the strokes COUI hands the
  * renderer through `COUIMaterialEffect.setViewStrokeEffect` (`OplusMaterialUtil.setEdgeParams`),
  * drawn by libhwui's `OplusMaterialEffectShader` rather than the AGSL `COUIShadowEdgeDrawable`.
- * Its `blendEdge` overlays the line colour on the content already rendered,
- * `mix(2 * c * L, 1 - 2 * (1 - c) * (1 - L), step(L, 0.5))`, mixed in by the line alpha; for the
- * white line that is [BlendMode.Overlay]. A light fill saturates to white, but a dark fill is
- * only brightened, so the edge does not glare in the dark scheme. (Its small `edgeImprove` lift of
- * very dark content is not reproduced.) The AGSL drawable strokes keep SRC_OVER.
+ * Its `blendEdge` (read from the ColorOS 17 libhwui SkSL) ends with
+ * `mix(color, 2 * (rawColor + edgeImprove) * L, lineAlpha)` for a line colour over 0.5: a white
+ * line scales the content by `1 + lineAlpha`, so a light fill saturates within a few pixels. The
+ * edge pass draws that scale as a colour-dodge factor (`d / (1 - s)` with `s = k / (1 + k)`).
+ * The AGSL drawable strokes keep SRC_OVER.
  */
-internal val FrameworkEdgeBlendMode = BlendMode.Overlay
+internal val FrameworkEdgeBlendMode = BlendMode.ColorDodge
 
 /**
- * Splits a framework stroke effect into the two passes it is drawn in: [shadowPass] keeps only the
- * inner shadow (drawn source-over) and [edgePass] only the edge light (drawn with
- * [FrameworkEdgeBlendMode]). Both shaders must already carry the same uniforms.
+ * The blend mode of the inner shadow of a framework stroke: libhwui's `blendShadowColor` adds
+ * the fade colour, `mix(c, c + fadeColor, fadeAlpha)`.
  */
-internal fun splitFrameworkStroke(shadowPass: RuntimeShader, edgePass: RuntimeShader) {
-    shadowPass.setFloatUniform("u_edge", 0f)
+internal val FrameworkShadowBlendMode = BlendMode.Plus
+
+/**
+ * Splits a framework stroke effect into the two passes it is drawn in: [edgePass] scales the
+ * content by the edge light (drawn first, with [FrameworkEdgeBlendMode]) and [shadowPass] then adds
+ * the inner shadow and the edge's `edgeImprove` lift (drawn with [FrameworkShadowBlendMode]). Both
+ * shaders must already carry the same uniforms.
+ *
+ * The order matters: `blendEdge` returns `mix(color, 2 * (rawColor + edgeImprove) * L, lineAlpha)`,
+ * where `color` already holds the inner shadow and `rawColor` does not, so the edge light scales
+ * only the raw content and the shadow keeps `1 - lineAlpha` of its weight under the line. Scaling
+ * the shadowed content instead brightened a dark capsule's bottom edge by about 28 levels.
+ *
+ * libhwui computes both terms from the rendered content under the stroke, which a Compose blend
+ * mode cannot read, so they use [contentLuminance], the expected luminance of that content
+ * (the button fill): the shadow is damped by `(1 - gray)^2`, `gray = clamp((lum - 0.6) * 1.6)`,
+ * and very dark content gets the `edgeImprove` lift `(1 - clamp(lum * 1.2))^4 * 0.1`.
+ */
+internal fun splitFrameworkStroke(shadowPass: RuntimeShader, edgePass: RuntimeShader, contentLuminance: Float) {
+    val lum = contentLuminance.coerceIn(0.01f, 1f)
+    val shadowGray = ((lum - 0.6f) * 1.6f).coerceIn(0f, 1f)
+    val edgeGray = (lum * 1.2f).coerceIn(0f, 1f)
+    val edgeImprove = (1f - edgeGray).let { it * it * it * it } * 0.1f
+    shadowPass.setFloatUniform("u_framework", 2f)
+    shadowPass.setFloatUniform("u_shadowGain", (1f - shadowGray) * (1f - shadowGray))
+    shadowPass.setFloatUniform("u_edgeLift", edgeImprove)
     edgePass.setFloatUniform("u_shadow", 0f)
+    edgePass.setFloatUniform("u_framework", 1f)
+}
+
+/**
+ * The luminance a framework stroke sees under a button whose fill is [fill] (an opaque colour,
+ * or a translucent one over [page]).
+ */
+internal fun frameworkContentLuminance(fill: Color, page: Color): Float {
+    val c = if (fill.alpha >= 1f) fill else fill.compositeOver(page)
+    return 0.2126f * c.red + 0.7152f * c.green + 0.0722f * c.blue
 }
 
 /**
@@ -560,6 +623,23 @@ internal fun splitFrameworkStroke(shadowPass: RuntimeShader, edgePass: RuntimeSh
  * styles are identical, so the scheme only changes [StrokeEffectParams].
  */
 internal object ShadowEdgePresets {
+
+    /**
+     * `GradientStrokeStylePresets.EDGE_STYLE_LIGHT_2` / `EDGE_STYLE_DARK_2`: the capsule edge of the
+     * libhwui framework strokes (`strokeType` 1). Measured on ColorOS 17 against the file manager
+     * bottom bar: style 2 reproduces its 3px white rim, style 0 (the AGSL drawable capsule) one
+     * pixel wider.
+     */
+    val WideCapsuleEdge = GradientStrokeSpec(
+        rectLineSize = floatArrayOf(600f, 200f),
+        rectLineColor = floatArrayOf(1f, 1f, 1f),
+        rectLineNear = floatArrayOf(2f, 8f),
+        rectLineFar = floatArrayOf(2f, 2f),
+        rectLineAlpha = floatArrayOf(0.7f, 0.6f),
+        rectLineFade = floatArrayOf(0.18f, 0.35f, 0.25f, 0.25f),
+        rectLinePara1 = 4f,
+        rectLinePara2 = 0.8f,
+    )
 
     /** `GradientStrokeStylePresets.EDGE_STYLE_LIGHT_0` / `EDGE_STYLE_DARK_0`. */
     val CapsuleEdge = GradientStrokeSpec(

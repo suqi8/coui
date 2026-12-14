@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import io.github.suqi8.coui.kmp.effect.COUIMaterialEffect
 import io.github.suqi8.coui.kmp.effect.pressSpring
 import io.github.suqi8.coui.kmp.theme.COUITheme
+import io.github.suqi8.coui.kmp.theme.PlatformDefaultFontFamily
 import io.github.suqi8.coui.kmp.utils.CouiHapticEffect
 import io.github.suqi8.coui.kmp.utils.rememberCouiHaptic
 import kotlinx.coroutines.CoroutineScope
@@ -225,6 +226,7 @@ fun NumericKeyboard(
     val textMeasurer = rememberTextMeasurer(cacheSize = 16)
     val numberStyle = remember(density, colors.numberColor) {
         TextStyle(
+            fontFamily = PlatformDefaultFontFamily,
             color = colors.numberColor,
             fontSize = with(density) { NumericKeyboardDefaults.NumberTextSize.toSp() },
             fontWeight = FontWeight.Medium,
@@ -665,7 +667,7 @@ private fun DrawScope.drawSideKey(
         // Measured at its rest size (cached by the measurer) and scaled with the key.
         val layout = textMeasurer.measure(
             key.text,
-            TextStyle(color = color, fontSize = key.textSize.toPx().toSp(), fontWeight = FontWeight.Bold),
+            TextStyle(fontFamily = PlatformDefaultFontFamily, color = color, fontSize = key.textSize.toPx().toSp(), fontWeight = FontWeight.Bold),
         )
         scale(scale, scale, pivot = center) {
             drawText(layout, topLeft = Offset(center.x - layout.size.width / 2f, center.y - layout.size.height / 2f), alpha = sideAlpha)

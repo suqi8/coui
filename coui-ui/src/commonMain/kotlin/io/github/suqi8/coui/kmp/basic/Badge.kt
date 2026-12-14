@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import io.github.suqi8.coui.kmp.squircle.addLegacySquircleRect
 import io.github.suqi8.coui.kmp.theme.COUITheme
+import io.github.suqi8.coui.kmp.theme.PlatformDefaultFontFamily
 import kotlin.math.PI
 import kotlin.math.cos
 
@@ -131,7 +132,7 @@ fun Badge(
 ) {
     val numeric = remember(text) { text.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }?.toIntOrNull() }
     val density = LocalDensity.current
-    val textStyle = TextStyle(fontSize = with(density) { BadgeDefaults.TextSize.toSp() }, fontWeight = FontWeight.Medium)
+    val textStyle = TextStyle(fontFamily = PlatformDefaultFontFamily, fontSize = with(density) { BadgeDefaults.TextSize.toSp() }, fontWeight = FontWeight.Medium)
     val measurer = rememberTextMeasurer()
     // COUIHintRedDotHelper compares the text width with the widths of "10", "100" and "1000".
     val tier = remember(text, numeric, textStyle, measurer) {

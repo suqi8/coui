@@ -69,6 +69,7 @@ import io.github.suqi8.coui.kmp.effect.MaterialBlurSpec
 import io.github.suqi8.coui.kmp.icon.COUIIcons
 import io.github.suqi8.coui.kmp.icon.basic.Reset
 import io.github.suqi8.coui.kmp.theme.COUITheme
+import io.github.suqi8.coui.kmp.theme.PlatformDefaultFontFamily
 import io.github.suqi8.coui.kmp.utils.CouiHapticEffect
 import io.github.suqi8.coui.kmp.utils.rememberCouiHaptic
 import kotlinx.coroutines.CoroutineScope
@@ -297,6 +298,7 @@ fun ScaleBar(
 
     val valueStyle = remember(valueTextSize, density, colors.valueColor) {
         TextStyle(
+            fontFamily = PlatformDefaultFontFamily,
             color = colors.valueColor,
             fontSize = (valueTextSize.value / density.fontScale).sp,
             fontWeight = FontWeight.Medium,

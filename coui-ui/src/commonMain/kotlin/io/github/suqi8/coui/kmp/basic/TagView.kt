@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.theme.LocalContentColor
+import io.github.suqi8.coui.kmp.theme.PlatformDefaultFontFamily
 
 /**
  * A [TagView] component with COUI style: a small text tag such as "NEW" or "BETA", after COUI
@@ -68,6 +69,7 @@ fun TagView(
     val density = LocalDensity.current
     val style = remember(textSize, density) {
         TextStyle(
+            fontFamily = PlatformDefaultFontFamily,
             fontSize = with(density) { textSize.toSp() },
             fontWeight = FontWeight.Medium,
             lineHeight = (TAG_LINE_SPACING_MULTIPLIER * TAG_FONT_METRICS_HEIGHT).em,

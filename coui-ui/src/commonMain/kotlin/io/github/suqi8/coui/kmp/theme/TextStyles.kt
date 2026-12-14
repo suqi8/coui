@@ -305,6 +305,7 @@ private fun couiTextStyle(
 ): TextStyle = TextStyle(
     fontSize = fontSize.sp,
     fontWeight = fontWeight,
+    fontFamily = PlatformDefaultFontFamily,
     lineHeight = (lineSpacingMultiplier * COUIFontMetricsHeight).em,
     lineHeightStyle = COUILineHeightStyle,
 )

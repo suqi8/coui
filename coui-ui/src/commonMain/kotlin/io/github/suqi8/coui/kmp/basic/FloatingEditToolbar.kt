@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import io.github.suqi8.coui.kmp.effect.FrameworkEdgeBlendMode
+import io.github.suqi8.coui.kmp.effect.FrameworkShadowBlendMode
 import io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled
 import io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop
 import io.github.suqi8.coui.kmp.effect.MaterialBackdropSpec
@@ -74,6 +75,7 @@ import io.github.suqi8.coui.kmp.effect.SpotLightState
 import io.github.suqi8.coui.kmp.effect.SpotLightType
 import io.github.suqi8.coui.kmp.effect.TouchMotion
 import io.github.suqi8.coui.kmp.effect.couiTouchMotion
+import io.github.suqi8.coui.kmp.effect.frameworkContentLuminance
 import io.github.suqi8.coui.kmp.effect.splitFrameworkStroke
 import io.github.suqi8.coui.kmp.shader.RuntimeShader
 import io.github.suqi8.coui.kmp.shader.asBrush
@@ -83,9 +85,10 @@ import io.github.suqi8.coui.kmp.squircle.isSquircleEnabled
 import io.github.suqi8.coui.kmp.squircle.squircleSurface
 import io.github.suqi8.coui.kmp.theme.COUIRoundCorner
 import io.github.suqi8.coui.kmp.theme.COUITheme
-import kotlinx.coroutines.launch
+import io.github.suqi8.coui.kmp.theme.PlatformDefaultFontFamily
 import kotlin.math.max
 import kotlin.math.min
+import kotlinx.coroutines.launch
 
 /**
  * The COUI 17 floating edit toolbar (`COUIBottomFloatingEditToolbar`): the bar of edit actions a
@@ -212,6 +215,7 @@ private fun FloatingEditToolbarCapsule(
     // and the background turns transparent; without a backdrop the opaque fill stays.
     val backdropProvider = if (materialEffect) LocalMaterialBackdrop.current else null
     val fill = if (backdropProvider != null) Color.Transparent else color
+    val strokeContentLuminance = frameworkContentLuminance(color, COUITheme.colorScheme.backgroundWithCard)
     val backdropModifier = if (backdropProvider != null) {
         val spec = FloatingEditToolbarDefaults.backdropSpec(isDark)
         val backdropShape = remember { SquircleShape(cornerRadius, COUIRoundCorner.UnspecifiedWeight) }
@@ -260,7 +264,7 @@ private fun FloatingEditToolbarCapsule(
                                 )
                                 shaders.first.setFloatUniform("u_commonArray", common)
                                 edgePass.setFloatUniform("u_commonArray", common)
-                                splitFrameworkStroke(shadowPass = shaders.first, edgePass = edgePass)
+                                splitFrameworkStroke(shadowPass = shaders.first, edgePass = edgePass, contentLuminance = strokeContentLuminance)
                                 val shadowBrush = shaders.first.asBrush()
                                 val edgeBrush = edgePass.asBrush()
                                 onDrawWithContent {
@@ -278,8 +282,8 @@ private fun FloatingEditToolbarCapsule(
                                         )
                                         drawRect(brush = shaders.second.asBrush(), blendMode = spotType.blendMode(isDark))
                                     }
-                                    drawRect(shadowBrush)
                                     drawRect(edgeBrush, blendMode = FrameworkEdgeBlendMode)
+                                    drawRect(shadowBrush, blendMode = FrameworkShadowBlendMode)
                                     drawContent()
                                 }
                             }
@@ -435,6 +439,7 @@ fun FloatingEditToolbarItem(
         if (horizontalStyle) {
             // applyEditToolbarHorizontalStyle: couiTextButtonM at dp2px(14), start-aligned, two lines.
             TextStyle(
+                fontFamily = PlatformDefaultFontFamily,
                 fontSize = with(density) { FloatingEditToolbarDefaults.LabelTextSizeHorizontal.toSp() },
                 fontWeight = FontWeight.Medium,
                 lineHeight = (BUTTON_M_LINE_SPACING * FONT_METRICS_HEIGHT_EM).em,
@@ -447,6 +452,7 @@ fun FloatingEditToolbarItem(
         } else {
             // applyEditToolbarVerticalStyle: dp2px(10) sans-serif-medium, centred, one line.
             TextStyle(
+                fontFamily = PlatformDefaultFontFamily,
                 fontSize = with(density) { FloatingEditToolbarDefaults.LabelTextSizeVertical.toSp() },
                 fontWeight = FontWeight.Medium,
                 lineHeight = FONT_METRICS_HEIGHT_EM.em,

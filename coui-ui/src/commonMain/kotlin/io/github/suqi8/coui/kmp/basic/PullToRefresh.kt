@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.suqi8.coui.kmp.theme.COUITheme
+import io.github.suqi8.coui.kmp.theme.PlatformDefaultFontFamily
 import io.github.suqi8.coui.kmp.utils.LocalOverScrollState
 import io.github.suqi8.coui.kmp.utils.OverScrollState
 import io.github.suqi8.coui.kmp.utils.SpringEngine
@@ -876,6 +877,7 @@ object PullToRefreshDefaults {
         "Refreshed successfully",
     )
     val refreshTextStyle = TextStyle(
+        fontFamily = PlatformDefaultFontFamily,
         fontSize = 14.sp,
         fontWeight = FontWeight.Bold,
         color = color,

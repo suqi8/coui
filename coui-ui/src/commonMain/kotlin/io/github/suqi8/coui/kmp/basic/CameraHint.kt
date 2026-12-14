@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import io.github.suqi8.coui.kmp.effect.MaterialBlurBlendMode
 import io.github.suqi8.coui.kmp.effect.MaterialBlurProvider
 import io.github.suqi8.coui.kmp.effect.MaterialBlurSpec
+import io.github.suqi8.coui.kmp.theme.PlatformDefaultFontFamily
 
 /**
  * The background of a [CameraHint], the `bgDrawable` of the camera's `CameraScreenHintInfo`.
@@ -255,6 +256,7 @@ fun CameraOutlinedText(
  * dimensions) and the system sans serif at [fontWeight] (`TypeFaceUtil`).
  */
 private fun cameraTextStyle(density: Density, textSize: Dp, fontWeight: FontWeight): TextStyle = TextStyle(
+    fontFamily = PlatformDefaultFontFamily,
     fontSize = (textSize.value / density.fontScale).sp,
     fontWeight = fontWeight,
 )

@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
+import io.github.suqi8.coui.kmp.theme.PlatformDefaultFontFamily
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
@@ -145,6 +146,7 @@ fun CameraFocusIndicator(
 
     val labelStyle = remember(density, colors.labelColor, colors.labelShadowColor) {
         TextStyle(
+            fontFamily = PlatformDefaultFontFamily,
             color = colors.labelColor,
             fontSize = (CameraFocusIndicatorDefaults.LabelTextSize.value / density.fontScale).sp,
             shadow = Shadow(

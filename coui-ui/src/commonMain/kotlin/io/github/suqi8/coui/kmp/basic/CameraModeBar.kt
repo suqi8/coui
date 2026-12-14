@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import io.github.suqi8.coui.kmp.effect.MaterialBlurBlendMode
 import io.github.suqi8.coui.kmp.effect.MaterialBlurProvider
 import io.github.suqi8.coui.kmp.effect.MaterialBlurSpec
+import io.github.suqi8.coui.kmp.theme.PlatformDefaultFontFamily
 import io.github.suqi8.coui.kmp.utils.CouiHapticEffect
 import io.github.suqi8.coui.kmp.utils.rememberCouiHaptic
 import kotlinx.coroutines.CoroutineScope
@@ -123,6 +124,7 @@ fun CameraModeBar(
 
     val textStyle = remember(density) {
         TextStyle(
+            fontFamily = PlatformDefaultFontFamily,
             fontSize = cameraTextSize(CameraModeBarDefaults.TextSize, density.fontScale),
             fontWeight = FontWeight.Medium,
         )

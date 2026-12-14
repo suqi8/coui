@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.suqi8.coui.kmp.theme.PlatformDefaultFontFamily
 import kotlinx.coroutines.delay
 
 /**
@@ -108,6 +109,7 @@ fun CameraRecordTimer(
     val density = LocalDensity.current
     val digitStyle = remember(density, fontWeight, colors.contentColor) {
         TextStyle(
+            fontFamily = PlatformDefaultFontFamily,
             color = colors.contentColor,
             // The camera sizes its timer digits in dp: they do not follow the font scale.
             fontSize = (CameraRecordTimerDefaults.TextSize.value / density.fontScale).sp,

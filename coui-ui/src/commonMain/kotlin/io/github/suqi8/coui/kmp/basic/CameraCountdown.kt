@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.suqi8.coui.kmp.theme.PlatformDefaultFontFamily
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
@@ -110,6 +111,7 @@ fun CameraCountdown(
     val fraction = pulse.value
     val glow = ((fraction - TIMER_GLOW_START) / (1f - TIMER_GLOW_START)).coerceIn(0f, 1f) * TIMER_GLOW_MAX_ALPHA
     val style = TextStyle(
+        fontFamily = PlatformDefaultFontFamily,
         color = colors.contentColor.copy(alpha = colors.contentColor.alpha * fraction),
         fontSize = cameraFixedTextSize(textSize, density),
         fontWeight = FontWeight.Normal,
@@ -181,6 +183,7 @@ fun CameraExposureCountdown(
     val density = LocalDensity.current
     val style = remember(density, colors) {
         TextStyle(
+            fontFamily = PlatformDefaultFontFamily,
             color = colors.contentColor,
             fontSize = cameraFixedTextSize(CameraCountdownDefaults.ExposureTextSize, density),
             fontWeight = CameraCountdownDefaults.ExposureFontWeight,

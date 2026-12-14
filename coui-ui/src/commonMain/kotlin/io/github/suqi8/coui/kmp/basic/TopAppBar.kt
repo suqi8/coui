@@ -144,11 +144,13 @@ import kotlin.math.roundToInt
  *   expanded bar by this margin (COUI `expandedTitleGravity="start|bottom"` with
  *   `expandedTitleMarginBottom`, as on the ColorOS 17 settings home) instead of placing it
  *   [TopAppBarDefaults.LargeTitleTopPadding] below the top.
- * @param fadeLargeTitleOnCollapse Whether the large title fades and scales away as the bar
- *   collapses instead of morphing into the pinned collapsed title. Off by default: the standard
- *   COUI collapsing toolbar morphs the title. The ColorOS 17 settings home
- *   (`SettingsCollapsingToolbarLayout`) is the exception: it drives `alpha 1 -> 0` and
- *   `scale 1 -> 0.7` linearly over the collapse and pins no title.
+ * @param fadeLargeTitleOnCollapse Whether the whole bar scrolls away above a pinned [bottomContent]
+ *   instead of collapsing into the toolbar row with the pinned small title. Off by default: the
+ *   standard COUI collapsing toolbar (e.g. the ColorOS 17 clock) morphs the large title into the
+ *   small one. A bar with a search field below it, like the ColorOS 17 settings home
+ *   (`SettingsCollapsingToolbarLayout`, `scroll|snap`), turns it on: the large title fades
+ *   (`alpha 1 -> 0`) and shrinks (`scale 1 -> 0.7`) linearly over the range above the toolbar row,
+ *   then the toolbar row scrolls out too, leaving only [bottomContent] below the status bar.
  * @param glow The bar's backing layer, drawn behind everything else in the bar. Pass the COUI 17
  *   condensed-light backdrop blur here (e.g. `TopAppBarGlow`) together with a transparent [color]
  *   to get the frosted top bar: the bar itself draws no background, and the scrolled content is
@@ -1157,6 +1159,12 @@ private fun TopAppBarLayout(
     val collapsedTitleTextSize = with(LocalDensity.current) {
         (if (hasPersistentSubtitle) CollapsedTitleWithSubtitleTextSize else CollapsedTitleTextSize).toSp()
     }
+    // COUICollapsingTextHelper lays the title out with `includePad = false` and no line spacing, so
+    // its box is just ascent..descent: the theme's line height would push the glyphs down.
+    val baseTextStyle = COUITheme.textStyles.bodyXL
+    val collapsingTitleStyle = remember(baseTextStyle) {
+        baseTextStyle.copy(lineHeight = TextUnit.Unspecified, lineHeightStyle = null)
+    }
     val collapsedTitleScale = remember(largeTitleFontSize, collapsedTitleTextSize) {
         if (largeTitleFontSize.value > 0f) {
             collapsedTitleTextSize.value / largeTitleFontSize.value
@@ -1213,6 +1221,7 @@ private fun TopAppBarLayout(
                             color = animatedTitleColor,
                             fontSize = collapsedTitleTextSize,
                             fontWeight = TitleFontWeight,
+                            style = collapsingTitleStyle,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             softWrap = false,
@@ -1232,6 +1241,7 @@ private fun TopAppBarLayout(
                         color = animatedLargeTitleColor,
                         fontSize = largeTitleFontSize,
                         fontWeight = TitleFontWeight,
+                        style = collapsingTitleStyle,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         softWrap = false,
@@ -1391,7 +1401,10 @@ private fun TopAppBarLayout(
 
         val collapsedHeight = TopAppBarDefaults.CollapsedHeight.roundToPx()
         val largeTitleTop = if (largeTitleBottomMargin.isSpecified) {
-            expandedHeight.roundToPx() - largeTitleBottomMargin.roundToPx() - largeTitleHeight
+            // Gravity bottom (COUICollapsingTextHelper: `bottom - height + descent`): the baseline,
+            // not the descent, sits on the bound.
+            val descent = (largeTitleFontSize.toPx() * TitleFontDescent).roundToInt()
+            expandedHeight.roundToPx() - largeTitleBottomMargin.roundToPx() - largeTitleHeight + descent
         } else {
             TopAppBarDefaults.LargeTitleTopPadding.roundToPx()
         }
@@ -1407,19 +1420,28 @@ private fun TopAppBarLayout(
             expandedHeight.roundToPx() + subtitleHeight,
             expandedContentHeight + largeTitleBottomPaddingPx,
         )
-        val expansion = (expandedBarHeight - collapsedHeight).coerceAtLeast(0)
+        // The collapsing range above the toolbar row. In fade mode the toolbar row scrolls away too
+        // (SettingsCollapsingToolbarLayout is `scroll|snap`, not `exitUntilCollapsed`), so the
+        // whole bar leaves and only the bottom content stays pinned below the status bar.
+        val titleRange = (expandedBarHeight - collapsedHeight).coerceAtLeast(0)
+        val pinnedHeight = if (fadeLargeTitleOnCollapse) 0 else collapsedHeight
+        val expansion = expandedBarHeight - pinnedHeight
         updateHeightOffsetLimit(expansion)
 
         val offset = scrolledOffset()
         val offsetPx = if (offset.isNaN()) 0 else offset.roundToInt()
-        val collapseFraction = if (expansion > 0) {
-            (abs(offsetPx) / expansion.toFloat()).coerceIn(0f, 1f)
+        // Title progress: over the range above the toolbar row (in fade mode
+        // `|offset| / (CTL height - 52dp)`, so the title is gone before the toolbar row leaves).
+        val collapseFraction = if (titleRange > 0) {
+            (abs(offsetPx) / titleRange.toFloat()).coerceIn(0f, 1f)
         } else {
             0f
         }
         // The bar height follows the drawn offset linearly; only the title morph below is
         // eased (COUIEaseInterpolator on the CollapsingTextHelper position/text size).
-        val barHeight = (collapsedHeight + expansion + offsetPx).coerceAtLeast(collapsedHeight)
+        val barHeight = (pinnedHeight + expansion + offsetPx).coerceAtLeast(pinnedHeight)
+        // In fade mode the toolbar row rides the scroll 1:1 with the rest of the bar.
+        val toolbarShift = if (fadeLargeTitleOnCollapse) barHeight - expandedBarHeight else 0
         val easedFraction = CollapsingTitleEasing.transform(collapseFraction)
 
         val verticalCenter = collapsedHeight / 2
@@ -1433,10 +1455,18 @@ private fun TopAppBarLayout(
         }
 
         // Large title morph (CollapsingTextHelper.calculateOffsets): eased lerp between the
-        // expanded and collapsed slots, shifted by the drawn offset.
-        val largeTitleX = lerp(titlePaddingPx.toFloat(), collapsedTitleX.toFloat(), easedFraction)
-        val largeTitleY =
-            lerp(largeTitleTop.toFloat(), (collapsedTitleY + expansion).toFloat(), easedFraction) + offsetPx
+        // expanded and collapsed slots, shifted by the drawn offset. In fade mode the title stays in
+        // its expanded slot and scrolls out with the bar.
+        val largeTitleX = if (fadeLargeTitleOnCollapse) {
+            titlePaddingPx.toFloat()
+        } else {
+            lerp(titlePaddingPx.toFloat(), collapsedTitleX.toFloat(), easedFraction)
+        }
+        val largeTitleY = if (fadeLargeTitleOnCollapse) {
+            (largeTitleTop + toolbarShift).toFloat()
+        } else {
+            lerp(largeTitleTop.toFloat(), (collapsedTitleY + titleRange).toFloat(), easedFraction) + offsetPx
+        }
         // Fade mode (COUI 17 collapsing toolbar): the large title keeps its own text size and only
         // alpha (1 -> 0) and scale (1 -> 0.7) move, both linearly on the raw expansion fraction —
         // the eased blend below only drives the morph's position.
@@ -1507,7 +1537,7 @@ private fun TopAppBarLayout(
             // Navigation icon
             navigationIconPlaceable.placeRelativeWithLayer(
                 x = navigationIconPaddingPx,
-                y = verticalCenter - navigationIconPlaceable.height / 2 + areaShift,
+                y = verticalCenter - navigationIconPlaceable.height / 2 + areaShift + toolbarShift,
             ) {
                 alpha = searchAlpha
             }
@@ -1515,7 +1545,7 @@ private fun TopAppBarLayout(
             // Action icons
             actionIconsPlaceable.placeRelativeWithLayer(
                 x = constraints.maxWidth - actionIconPaddingPx - actionIconsPlaceable.width,
-                y = verticalCenter - actionIconsPlaceable.height / 2 + areaShift,
+                y = verticalCenter - actionIconsPlaceable.height / 2 + areaShift + toolbarShift,
             ) {
                 alpha = searchAlpha
             }
@@ -1525,7 +1555,7 @@ private fun TopAppBarLayout(
             subtitlePlaceable?.placeRelativeWithLayer(
                 x = titlePaddingPx,
                 y = expandedBarHeight - subtitleHeight -
-                    (largeTitleBottomPaddingPx * (1f - collapseFraction)).roundToInt() + offsetPx + titleShift,
+                    (largeTitleBottomPaddingPx * (1f - collapseFraction)).roundToInt() + (barHeight - expandedBarHeight) + titleShift,
             ) {
                 alpha = (if (hideSubtitleOnCollapse) 1f - collapseFraction else 1f) * searchAlpha
             }
@@ -1623,7 +1653,7 @@ private fun SmallTopAppBarLayout(
             Box(Modifier.layoutId("navigationIcon")) {
                 navigationIcon()
             }
-            // Title: TextAppearance.COUI.Toolbar.SecondTitle (18dp, sans-serif-medium). A new
+            // Title: TextAppearance.COUI.AppCompatSupport.Toolbar.Title (couiTextHeadlineS). A new
             // title cross-fades in (ToolbarTextTransitionController.startCrossFade); centered
             // titles fade about their common center.
             Box(Modifier.layoutId("title")) {
@@ -1637,6 +1667,7 @@ private fun SmallTopAppBarLayout(
                         maxLines = 1,
                         fontSize = titleTextSize,
                         fontWeight = SmallTitleFontWeight,
+                        style = COUITheme.textStyles.headlineS,
                         overflow = TextOverflow.Ellipsis,
                         softWrap = false,
                     )
@@ -1917,11 +1948,12 @@ private val CollapsedTitleTextSize = 24.dp
 private val CollapsedTitleWithSubtitleTextSize = 18.dp
 
 /**
- * The weight of the [SmallTopAppBar] title: `TextAppearance.COUI.Toolbar.SecondTitle` is
- * `sans-serif-medium` with `textStyle normal`. The bar never collapses, so no typeface swap has to
- * line up with the collapsing title's [TitleFontWeight].
+ * The weight of the [SmallTopAppBar] title: the COUI 17 toolbar title
+ * (`TextAppearance.COUI.AppCompatSupport.Toolbar.Title`) is `couiTextHeadlineS`, `textFontWeight`
+ * 550 (measured against the ColorOS 17 settings sub-pages). The bar never collapses, so no typeface
+ * swap has to line up with the collapsing title's [TitleFontWeight].
  */
-private val SmallTitleFontWeight = FontWeight.Medium
+private val SmallTitleFontWeight = FontWeight(550)
 
 /**
  * COUIEaseInterpolator: cubic-bezier(0.33, 0, 0.67, 1), applied to the collapsing title's
@@ -1962,6 +1994,12 @@ private val TitleCrossfadeSpec = TouchMotion.spring(response = 0.2f, bounce = 0f
  * collapsed title (CollapsingTextHelper isClose(fraction, 1f)).
  */
 private val CollapsedTitleSwapFraction = 0.9999f
+
+/**
+ * The font's descent in em (Roboto's hhea descent 500 over 2048 units, the metrics the COUI type
+ * model assumes; see `COUIFontMetricsHeight`).
+ */
+private const val TitleFontDescent = 500f / 2048f
 
 /**
  * End scale of the fading large title in fade mode

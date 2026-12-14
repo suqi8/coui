@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import io.github.suqi8.coui.kmp.effect.MaterialBlurBlendMode
 import io.github.suqi8.coui.kmp.effect.MaterialBlurProvider
 import io.github.suqi8.coui.kmp.effect.MaterialBlurSpec
+import io.github.suqi8.coui.kmp.theme.PlatformDefaultFontFamily
 
 /**
  * The title the camera shows in place of the [CameraModeBar] while a mode picked from "More" is
@@ -86,6 +87,7 @@ fun CameraModeTitle(
     )
     val textStyle = remember(density) {
         TextStyle(
+            fontFamily = PlatformDefaultFontFamily,
             fontSize = cameraTextSize(CameraModeTitleDefaults.TextSize, density.fontScale),
             fontWeight = FontWeight.Medium,
         )
