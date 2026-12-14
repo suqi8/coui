@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import app.LocalAppSettings
 import io.github.suqi8.coui.kmp.blur.Backdrop
 import io.github.suqi8.coui.kmp.blur.LayerBackdrop
@@ -78,8 +79,12 @@ fun rememberMaterialBackdropProvider(backdrop: Backdrop?): MaterialBackdropProvi
     val active = LocalAppSettings.current.enableMaterialBlur && backdrop != null && isRuntimeShaderSupported()
     return remember(backdrop, active) {
         if (active && backdrop != null) {
-            MaterialBackdropProvider { spec, shape ->
-                Modifier.couiViewBlur(backdrop = backdrop, style = spec.toViewBlurStyle(), shape = shape)
+            object : MaterialBackdropProvider {
+                override fun materialBackdrop(spec: MaterialBackdropSpec, shape: Shape): Modifier =
+                    Modifier.couiViewBlur(backdrop = backdrop, style = spec.toViewBlurStyle(), shape = shape)
+
+                override fun animatedMaterialBackdrop(spec: () -> MaterialBackdropSpec, shape: Shape): Modifier =
+                    Modifier.couiViewBlur(backdrop = backdrop, style = { spec().toViewBlurStyle() }, shape = shape)
             }
         } else {
             null

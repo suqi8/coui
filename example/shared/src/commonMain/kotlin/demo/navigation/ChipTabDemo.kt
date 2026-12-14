@@ -164,7 +164,9 @@ internal val ChipTabDemo = Demo(
         }
         // The scrolling row over its pages: the page of the selected chip fades in after the old one
         // fades out (COUIChipTabGroupFragmentMediator).
-        variant(key = "scrolling", title = Res.string.demo_chip_tab_variant_scrolling) {
+        // On the page, as ColorOS puts chip rows (the notes folder chips): the material is flattened
+        // over the page background.
+        variant(key = "scrolling", title = Res.string.demo_chip_tab_variant_scrolling, inCard = false) {
             var selected by rememberSaveable { mutableIntStateOf(0) }
             val tabs = ChipTabDemoTabs.map { stringResource(it) }
             Column(modifier = Modifier.padding(vertical = 8.dp)) {
@@ -183,7 +185,7 @@ internal val ChipTabDemo = Demo(
                 }
             }
         }
-        variant(key = "leading_icon", title = Res.string.demo_chip_tab_variant_leading_icon) {
+        variant(key = "leading_icon", title = Res.string.demo_chip_tab_variant_leading_icon, inCard = false) {
             var selected by rememberSaveable { mutableIntStateOf(1) }
             val categories = stringResource(Res.string.demo_chip_tab_categories)
             ChipTabRow(
@@ -201,7 +203,7 @@ internal val ChipTabDemo = Demo(
                 },
             )
         }
-        variant(key = "single", title = Res.string.demo_chip_tab_variant_single) {
+        variant(key = "single", title = Res.string.demo_chip_tab_variant_single, inCard = false) {
             SingleChipTabsSample()
         }
         // The COUI 17 chip tab material over a recorded image: the backdrop replaces the fill with
