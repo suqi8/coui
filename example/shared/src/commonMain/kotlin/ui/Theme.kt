@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.theme.ColorSchemeMode
+import io.github.suqi8.coui.kmp.theme.DarkStyle
 import io.github.suqi8.coui.kmp.theme.ThemeColorSpec
 import io.github.suqi8.coui.kmp.theme.ThemeController
 import io.github.suqi8.coui.kmp.theme.ThemePaletteStyle
@@ -42,7 +43,8 @@ enum class ColorMode(val isMonet: Boolean) {
 val LocalColorMode = compositionLocalOf { ColorMode.System }
 
 /**
- * The app theme: builds the COUI theme for [colorMode], seeding the Monet modes with [keyColor].
+ * The app theme: builds the COUI theme for [colorMode], seeding the Monet modes with [keyColor] and
+ * lifting the dark page to [darkStyle] (`null` follows the system).
  */
 @Composable
 fun AppTheme(
@@ -50,18 +52,19 @@ fun AppTheme(
     keyColor: Color? = null,
     paletteStyle: Int = 0,
     colorSpec: Int = 0,
+    darkStyle: DarkStyle? = null,
     content: @Composable () -> Unit,
 ) {
     val spec = ThemeColorSpec.entries.getOrNull(colorSpec) ?: ThemeColorSpec.Spec2021
     val style = ThemePaletteStyle.entries.getOrNull(paletteStyle) ?: ThemePaletteStyle.Content
-    val controller = remember(colorMode, keyColor, spec, style) {
+    val controller = remember(colorMode, keyColor, spec, style, darkStyle) {
         when (colorMode) {
-            ColorMode.System -> ThemeController(ColorSchemeMode.System)
-            ColorMode.Light -> ThemeController(ColorSchemeMode.Light)
-            ColorMode.Dark -> ThemeController(ColorSchemeMode.Dark)
-            ColorMode.MonetSystem -> ThemeController(ColorSchemeMode.MonetSystem, keyColor = keyColor, colorSpec = spec, paletteStyle = style)
-            ColorMode.MonetLight -> ThemeController(ColorSchemeMode.MonetLight, keyColor = keyColor, colorSpec = spec, paletteStyle = style)
-            ColorMode.MonetDark -> ThemeController(ColorSchemeMode.MonetDark, keyColor = keyColor, colorSpec = spec, paletteStyle = style)
+            ColorMode.System -> ThemeController(ColorSchemeMode.System, darkStyle = darkStyle)
+            ColorMode.Light -> ThemeController(ColorSchemeMode.Light, darkStyle = darkStyle)
+            ColorMode.Dark -> ThemeController(ColorSchemeMode.Dark, darkStyle = darkStyle)
+            ColorMode.MonetSystem -> ThemeController(ColorSchemeMode.MonetSystem, keyColor = keyColor, colorSpec = spec, paletteStyle = style, darkStyle = darkStyle)
+            ColorMode.MonetLight -> ThemeController(ColorSchemeMode.MonetLight, keyColor = keyColor, colorSpec = spec, paletteStyle = style, darkStyle = darkStyle)
+            ColorMode.MonetDark -> ThemeController(ColorSchemeMode.MonetDark, keyColor = keyColor, colorSpec = spec, paletteStyle = style, darkStyle = darkStyle)
         }
     }
     CompositionLocalProvider(

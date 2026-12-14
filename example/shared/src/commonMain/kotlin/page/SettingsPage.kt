@@ -30,6 +30,12 @@ import io.github.suqi8.coui.kmp.shared.generated.resources.settings_color_mode_m
 import io.github.suqi8.coui.kmp.shared.generated.resources.settings_color_mode_monet_system
 import io.github.suqi8.coui.kmp.shared.generated.resources.settings_color_mode_system
 import io.github.suqi8.coui.kmp.shared.generated.resources.settings_color_spec
+import io.github.suqi8.coui.kmp.shared.generated.resources.settings_dark_style
+import io.github.suqi8.coui.kmp.shared.generated.resources.settings_dark_style_enhanced
+import io.github.suqi8.coui.kmp.shared.generated.resources.settings_dark_style_follow
+import io.github.suqi8.coui.kmp.shared.generated.resources.settings_dark_style_gentle
+import io.github.suqi8.coui.kmp.shared.generated.resources.settings_dark_style_medium
+import io.github.suqi8.coui.kmp.shared.generated.resources.settings_dark_style_summary
 import io.github.suqi8.coui.kmp.shared.generated.resources.settings_fps_monitor
 import io.github.suqi8.coui.kmp.shared.generated.resources.settings_fps_monitor_summary
 import io.github.suqi8.coui.kmp.shared.generated.resources.settings_group_appearance
@@ -53,6 +59,8 @@ import io.github.suqi8.coui.kmp.shared.generated.resources.settings_scroll_end_h
 import io.github.suqi8.coui.kmp.shared.generated.resources.settings_scroll_end_haptic_summary
 import io.github.suqi8.coui.kmp.shared.generated.resources.settings_squircle
 import io.github.suqi8.coui.kmp.shared.generated.resources.settings_squircle_summary
+import io.github.suqi8.coui.kmp.theme.COUITheme
+import io.github.suqi8.coui.kmp.theme.DarkStyle
 import io.github.suqi8.coui.kmp.theme.ThemeColorSpec
 import io.github.suqi8.coui.kmp.theme.ThemePaletteStyle
 import misc.VersionInfo
@@ -143,6 +151,7 @@ private fun CardListGroupScope.appearanceRows(settings: AppSettings) {
             onSelectedIndexChange = { settings.colorMode = ColorMode.entries[it] },
         )
     }
+    item(key = "dark_style") { DarkStyleRow(settings) }
     if (settings.colorMode.isMonet) {
         item(key = "key_color") {
             OverlayDropdownPreference(
@@ -199,4 +208,36 @@ private fun CardListGroupScope.effectRows(settings: AppSettings) {
             onCheckedChange = { settings.enableSquircle = it },
         )
     }
+}
+
+/**
+ * The dark style row: "follow system" leads the options only where the system has a dark style to
+ * follow (ColorOS); elsewhere the app picks one of the three itself.
+ */
+@Composable
+private fun DarkStyleRow(settings: AppSettings) {
+    val systemStyle = COUITheme.systemDarkStyle
+    val styleNames = listOf(
+        stringResource(Res.string.settings_dark_style_enhanced),
+        stringResource(Res.string.settings_dark_style_medium),
+        stringResource(Res.string.settings_dark_style_gentle),
+    )
+    val followItem = systemStyle?.let { stringResource(Res.string.settings_dark_style_follow, styleNames[it.ordinal]) }
+    val items = listOfNotNull(followItem) + styleNames
+    val offset = if (followItem != null) 1 else 0
+    val chosen = settings.darkStyle
+    val selectedIndex = when {
+        chosen != null -> chosen.ordinal + offset
+        followItem != null -> 0
+        else -> DarkStyle.Enhanced.ordinal
+    }
+    OverlayDropdownPreference(
+        title = stringResource(Res.string.settings_dark_style),
+        summary = stringResource(Res.string.settings_dark_style_summary),
+        items = items,
+        selectedIndex = selectedIndex,
+        onSelectedIndexChange = { index ->
+            settings.darkStyle = if (index < offset) null else DarkStyle.entries[index - offset]
+        },
+    )
 }

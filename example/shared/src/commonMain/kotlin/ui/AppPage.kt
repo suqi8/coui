@@ -76,7 +76,7 @@ enum class AppPageTopBarStyle {
     /** Always the pinned small bar. */
     Small,
 
-    /** The COUI 17 settings home bar: a 116dp large title at 40sp that collapses into the small title. */
+    /** The COUI 17 settings home bar: a 116dp large title at 40sp that scrolls away above its search field. */
     SettingsHome,
 }
 
@@ -368,12 +368,14 @@ fun AppPageTopBar(
             largeTitleColor = resolvedTitleColor,
             scrollBehavior = scrollBehavior,
             // The COUI 17 settings home bar (SettingsHomeTopBar measurements): 116dp tall, a 40sp
-            // title with 24dp side and 18dp bottom margins. Like the other pages it morphs into the
-            // pinned small title as it collapses, with the search slot pinned below it.
+            // title with 24dp side and 18dp bottom margins. With its search field below, the whole
+            // bar scrolls away as it collapses and only the search field stays pinned (measured on
+            // ColorOS 17); the other pages morph into the pinned small title.
             expandedHeight = if (settingsHome) 116.dp else TopAppBarDefaults.ExpandedHeight,
             largeTitleFontSize = if (settingsHome) 40.sp else TopAppBarDefaults.largeTitleFontSize(),
             titlePadding = if (settingsHome) 24.dp else Dp.Unspecified,
             largeTitleBottomMargin = if (settingsHome) 18.dp else Dp.Unspecified,
+            fadeLargeTitleOnCollapse = settingsHome,
             glow = glow,
             navigationIcon = navigationIcon,
             actions = actions,

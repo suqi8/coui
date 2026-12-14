@@ -48,6 +48,7 @@ fun App(
         keyColor = keyColorFor(settings.seedIndex),
         paletteStyle = settings.paletteStyle,
         colorSpec = settings.colorSpec,
+        darkStyle = settings.darkStyle,
     ) {
         CompositionLocalProvider(
             LocalAppSettings provides settings,

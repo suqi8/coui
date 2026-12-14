@@ -115,7 +115,7 @@ fun CatalogHomePage(modifier: Modifier = Modifier) {
                     DemoGroup.entries.forEach { group ->
                         item(key = "group_${group.name}") {
                             PreferenceCategory(title = stringResource(group.title))
-                            Card(modifier = Modifier.padding(horizontal = 16.dp)) {
+                            Card(modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
                                 CardListGroup {
                                     DemoCategory.entries.filter { it.group == group }.forEach { category ->
                                         item(key = category.id) {
@@ -157,7 +157,7 @@ fun CategoryPage(
         onBack = { navigator.pop() },
     ) {
         item(key = "demos") {
-            Card(modifier = Modifier.padding(horizontal = 16.dp)) {
+            Card(modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
                 CardListGroup {
                     demos.forEach { demo ->
                         item(key = demo.id) {
@@ -213,7 +213,7 @@ private fun WideCatalog() {
                 DemoCategory.entries.forEach { category ->
                     item(key = "category_${category.id}") {
                         PreferenceCategory(title = stringResource(category.title))
-                        Card(modifier = Modifier.padding(horizontal = 16.dp)) {
+                        Card(modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
                             CardListGroup {
                                 DemoCatalog.byCategory(category).forEach { demo ->
                                     item(key = demo.id) {
@@ -313,7 +313,7 @@ fun DemoRow(
 private fun LazyListScope.labEntry(onClick: () -> Unit) {
     item(key = "group_more") {
         PreferenceCategory(title = stringResource(Res.string.catalog_group_more))
-        Card(modifier = Modifier.padding(horizontal = 16.dp)) {
+        Card(modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
             CardListGroup {
                 item {
                     ArrowPreference(

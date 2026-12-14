@@ -47,6 +47,7 @@ import io.github.suqi8.coui.kmp.icon.extended.Folder
 import io.github.suqi8.coui.kmp.icon.extended.FolderFill
 import io.github.suqi8.coui.kmp.icon.extended.Forward
 import io.github.suqi8.coui.kmp.icon.extended.GridView
+import io.github.suqi8.coui.kmp.icon.extended.GridViewFill
 import io.github.suqi8.coui.kmp.icon.extended.Help
 import io.github.suqi8.coui.kmp.icon.extended.Hide
 import io.github.suqi8.coui.kmp.icon.extended.Home
@@ -103,6 +104,7 @@ import io.github.suqi8.coui.kmp.icon.extended.SearchDevice
 import io.github.suqi8.coui.kmp.icon.extended.SelectAll
 import io.github.suqi8.coui.kmp.icon.extended.Send
 import io.github.suqi8.coui.kmp.icon.extended.Settings
+import io.github.suqi8.coui.kmp.icon.extended.SettingsFill
 import io.github.suqi8.coui.kmp.icon.extended.Share
 import io.github.suqi8.coui.kmp.icon.extended.Show
 import io.github.suqi8.coui.kmp.icon.extended.Sidebar
@@ -142,6 +144,7 @@ import io.github.suqi8.coui.kmp.icon.extended.Th7
 import io.github.suqi8.coui.kmp.icon.extended.Th8
 import io.github.suqi8.coui.kmp.icon.extended.Th9
 import io.github.suqi8.coui.kmp.icon.extended.Theme
+import io.github.suqi8.coui.kmp.icon.extended.ThemeFill
 import io.github.suqi8.coui.kmp.icon.extended.Timer
 import io.github.suqi8.coui.kmp.icon.extended.TopDownloads
 import io.github.suqi8.coui.kmp.icon.extended.Translate
@@ -208,6 +211,7 @@ val COUIIcons.All: List<ImageVector>
         COUIIcons.FolderFill,
         COUIIcons.Forward,
         COUIIcons.GridView,
+        COUIIcons.GridViewFill,
         COUIIcons.Help,
         COUIIcons.Hide,
         COUIIcons.Home,
@@ -264,6 +268,7 @@ val COUIIcons.All: List<ImageVector>
         COUIIcons.SelectAll,
         COUIIcons.Send,
         COUIIcons.Settings,
+        COUIIcons.SettingsFill,
         COUIIcons.Share,
         COUIIcons.Show,
         COUIIcons.Sidebar,
@@ -303,6 +308,7 @@ val COUIIcons.All: List<ImageVector>
         COUIIcons.Th8,
         COUIIcons.Th9,
         COUIIcons.Theme,
+        COUIIcons.ThemeFill,
         COUIIcons.Timer,
         COUIIcons.TopDownloads,
         COUIIcons.Translate,

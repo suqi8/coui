@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import io.github.suqi8.coui.kmp.theme.DarkStyle
 import ui.ColorMode
 
 /**
@@ -22,6 +23,9 @@ class AppSettings {
     var seedIndex by mutableIntStateOf(0)
     var paletteStyle by mutableIntStateOf(0)
     var colorSpec by mutableIntStateOf(0)
+
+    /** The dark page lightness (ColorOS 增强 / 适中 / 柔和); `null` follows the system where it can. */
+    var darkStyle by mutableStateOf<DarkStyle?>(null)
 
     /** The COUI 17 material blur on bars, panels, popups and buttons. */
     var enableMaterialBlur by mutableStateOf(true)

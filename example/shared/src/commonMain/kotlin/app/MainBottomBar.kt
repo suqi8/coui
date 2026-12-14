@@ -37,6 +37,7 @@ fun MainBottomBar(
                     onClick = { onSelect(index) },
                     icon = tab.icon,
                     label = stringResource(tab.label),
+                    selectedIcon = tab.selectedIcon,
                 )
             }
         }

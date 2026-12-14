@@ -74,6 +74,12 @@
     <string name="settings_color_mode_monet_system">莫奈取色，跟随系统</string>
     <string name="settings_color_mode_monet_light">莫奈取色，浅色</string>
     <string name="settings_color_mode_monet_dark">莫奈取色，深色</string>
+    <string name="settings_dark_style">暗色风格</string>
+    <string name="settings_dark_style_summary">暗色模式下页面背景的明暗，对应 ColorOS 的暗色风格</string>
+    <string name="settings_dark_style_follow">跟随系统（%1$s）</string>
+    <string name="settings_dark_style_enhanced">增强</string>
+    <string name="settings_dark_style_medium">适中</string>
+    <string name="settings_dark_style_gentle">柔和</string>
     <string name="settings_key_color">主题色</string>
     <string name="settings_key_color_default">默认</string>
     <string name="settings_key_color_blue">蓝</string>

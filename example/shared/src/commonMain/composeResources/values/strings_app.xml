@@ -76,6 +76,12 @@
     <string name="settings_color_mode_monet_system">Monet, follow system</string>
     <string name="settings_color_mode_monet_light">Monet light</string>
     <string name="settings_color_mode_monet_dark">Monet dark</string>
+    <string name="settings_dark_style">Dark style</string>
+    <string name="settings_dark_style_summary">How light the dark page background is, like the ColorOS dark mode styles</string>
+    <string name="settings_dark_style_follow">Follow system (%1$s)</string>
+    <string name="settings_dark_style_enhanced">Enhanced</string>
+    <string name="settings_dark_style_medium">Medium</string>
+    <string name="settings_dark_style_gentle">Gentle</string>
     <string name="settings_key_color">Key colour</string>
     <string name="settings_key_color_default">Default</string>
     <string name="settings_key_color_blue">Blue</string>

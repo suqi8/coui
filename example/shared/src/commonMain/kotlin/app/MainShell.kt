@@ -25,14 +25,18 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import catalog.ComponentsTab
+import io.github.suqi8.coui.kmp.basic.FloatingNavigationBarScrim
 import io.github.suqi8.coui.kmp.basic.NavigationRail
 import io.github.suqi8.coui.kmp.basic.NavigationRailItem
 import io.github.suqi8.coui.kmp.basic.Scaffold
 import io.github.suqi8.coui.kmp.blur.layerBackdrop
 import io.github.suqi8.coui.kmp.icon.COUIIcons
 import io.github.suqi8.coui.kmp.icon.extended.GridView
+import io.github.suqi8.coui.kmp.icon.extended.GridViewFill
 import io.github.suqi8.coui.kmp.icon.extended.Settings
+import io.github.suqi8.coui.kmp.icon.extended.SettingsFill
 import io.github.suqi8.coui.kmp.icon.extended.Theme
+import io.github.suqi8.coui.kmp.icon.extended.ThemeFill
 import io.github.suqi8.coui.kmp.shared.generated.resources.Res
 import io.github.suqi8.coui.kmp.shared.generated.resources.app_tab_components
 import io.github.suqi8.coui.kmp.shared.generated.resources.app_tab_design
@@ -59,6 +63,14 @@ enum class MainTab(val label: StringResource) {
             Components -> COUIIcons.GridView
             Design -> COUIIcons.Theme
             Settings -> COUIIcons.Settings
+        }
+
+    /** The filled icon of the selected tab (ColorOS 17 pairs outline and filled tab icons). */
+    val selectedIcon: ImageVector
+        get() = when (this) {
+            Components -> COUIIcons.GridViewFill
+            Design -> COUIIcons.ThemeFill
+            Settings -> COUIIcons.SettingsFill
         }
 }
 
@@ -116,6 +128,8 @@ private fun CompactShell(mainPagerState: MainPagerState) {
                         .imePadding(),
                 )
             }
+            // The fade under the floating bar (ColorOS 17 BtmNavGradientOverlay).
+            FloatingNavigationBarScrim(modifier = Modifier.align(Alignment.BottomCenter))
         }
     }
 }

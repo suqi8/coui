@@ -140,7 +140,7 @@ fun LazyListScope.demoSearchResults(
     }
     item(key = "search_results") {
         PreferenceCategory(title = stringResource(Res.string.catalog_search_results, results.size))
-        Card(modifier = Modifier.padding(horizontal = 16.dp)) {
+        Card(modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
             CardListGroup {
                 results.forEach { entry ->
                     item(key = entry.demo.id) {
