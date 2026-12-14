@@ -83,7 +83,7 @@ Like the capsule, the accessory draws the COUI 17 `TYPE_FRAMEWORK_BOTTOM_BAR` ba
 | color                      | Color                     | Capsule fill without a backdrop                                | FloatingNavigationBarDefaults.color()               | No       |
 | cornerRadius               | Dp                        | Capsule corner radius                                          | FloatingNavigationBarDefaults.CornerRadius          | No       |
 | horizontalOutSidePadding   | Dp                        | Side padding on compact screens                                | FloatingNavigationBarDefaults.HorizontalOutSidePadding | No    |
-| shadowElevation            | Dp                        | Blur radius of the capsule shadow                              | FloatingNavigationBarDefaults.ShadowElevation       | No       |
+| shadowElevation            | Dp                        | Shadow elevation (`SHADOW_CAUSTIC_DOWN` with the material, `SHADOW_LV3_B` without); 0 disables it                              | FloatingNavigationBarDefaults.ShadowElevation       | No       |
 | startAccessory             | (@Composable () -> Unit)? | View at the capsule's start; null reserves no slot             | null                                                | No       |
 | endAccessory               | (@Composable () -> Unit)? | View at the capsule's end; null reserves no slot               | null                                                | No       |
 | content                    | @Composable () -> Unit    | The FloatingNavigationBarItems                                 | -                                                   | Yes      |
@@ -100,7 +100,7 @@ Like the capsule, the accessory draws the COUI 17 `TYPE_FRAMEWORK_BOTTOM_BAR` ba
 | materialEffect     | Boolean      | Whether the material, spotlight and full icon change are drawn | `LocalCOUIMaterialEffectEnabled.current` | No       |
 | color              | Color        | Fill without a backdrop                               | FloatingNavigationBarDefaults.color()           | No       |
 | iconTint           | Color        | Tint of the icon; Unspecified leaves it untinted      | FloatingAccessoryNavigationBarDefaults.iconTint() | No     |
-| shadowElevation    | Dp           | Blur radius of the drop shadow                        | FloatingNavigationBarDefaults.ShadowElevation   | No       |
+| shadowElevation    | Dp           | Shadow elevation of the accessory; 0 disables it                        | FloatingNavigationBarDefaults.ShadowElevation   | No       |
 
 ### FloatingAccessoryNavigationBarDefaults
 

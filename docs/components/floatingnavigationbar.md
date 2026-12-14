@@ -76,7 +76,7 @@ In a `FloatingNavigationBar`, sliding a finger across the capsule selects the it
 | cornerRadius               | Dp                       | Corner radius of the capsule; the default rounds it fully into the COUI 17 soft capsule, a smaller radius is drawn at `default_g2_weight` 2.45 | FloatingNavigationBarDefaults.CornerRadius | No       |
 | horizontalAlignment        | Alignment.Horizontal     | Horizontal alignment of the capsule while no `expansion` is shown; with it, COUI's placement applies (compact: capsule at the start, expansion at the end; wide: the pair centred) | CenterHorizontally | No |
 | horizontalOutSidePadding   | Dp                       | Minimum distance between the capsule and the bar's sides | FloatingNavigationBarDefaults.HorizontalOutSidePadding | No       |
-| shadowElevation            | Dp                       | Blur radius of the capsule's drop shadow; 0 disables it | FloatingNavigationBarDefaults.ShadowElevation          | No       |
+| shadowElevation            | Dp                       | Shadow elevation (`SHADOW_CAUSTIC_DOWN` with the material, `SHADOW_LV3_B` without); 0 disables it | FloatingNavigationBarDefaults.ShadowElevation          | No       |
 | expansion                  | (@Composable () -> Unit)? | Optional view beside the capsule (for example a 56dp search button), centred on a 56dp slot 12dp from the capsule | null | No |
 | content                    | @Composable () -> Unit   | The content of the nav bar, `FloatingNavigationBarItem`s placed directly inside | -  | Yes      |
 

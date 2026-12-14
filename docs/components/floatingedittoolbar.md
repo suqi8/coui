@@ -50,7 +50,7 @@ Scaffold(
 | materialEffect             | Boolean                | Draw the COUI 17 edge lighting, spotlight and (with a `LocalMaterialBackdrop` provider) the backdrop blur | `LocalCOUIMaterialEffectEnabled.current` | No |
 | defaultWindowInsetsPadding | Boolean                | Keep the capsule above the navigation and caption bars                      | true                                        | No       |
 | color                      | Color                  | Capsule fill; replaced by the backdrop blur when a provider is present      | FloatingEditToolbarDefaults.color()         | No       |
-| shadowElevation            | Dp                     | Blur radius of the drop shadow; 0 disables it                               | FloatingEditToolbarDefaults.ShadowElevation | No       |
+| shadowElevation            | Dp                     | Shadow elevation (`SHADOW_CAUSTIC_DOWN` with the material); 0 disables it                               | FloatingEditToolbarDefaults.ShadowElevation | No       |
 | content                    | @Composable () -> Unit | The `FloatingEditToolbarItem`s                                              | -                                           | Yes      |
 
 ### FloatingEditToolbarItem Properties

@@ -76,7 +76,7 @@ Scaffold(
 | cornerRadius               | Dp                        | 胶囊圆角半径；默认值使其全圆，按 COUI 17 软胶囊绘制，更小的半径按 `default_g2_weight` 2.45 绘制 | FloatingNavigationBarDefaults.CornerRadius | 否       |
 | horizontalAlignment        | Alignment.Horizontal      | 未显示 `expansion` 时胶囊的水平对齐方式；显示时按 COUI 布局（窄屏胶囊靠起始边、扩展视图靠末端，宽屏两者整体居中） | CenterHorizontally | 否 |
 | horizontalOutSidePadding   | Dp                        | 胶囊与导航栏两侧的最小距离         | FloatingNavigationBarDefaults.HorizontalOutSidePadding | 否       |
-| shadowElevation            | Dp                        | 胶囊投影的模糊半径；0 关闭投影     | FloatingNavigationBarDefaults.ShadowElevation          | 否       |
+| shadowElevation            | Dp                        | 阴影高度（开材质为 `SHADOW_CAUSTIC_DOWN`，否则 `SHADOW_LV3_B`），0 关闭     | FloatingNavigationBarDefaults.ShadowElevation          | 否       |
 | expansion                  | (@Composable () -> Unit)? | 胶囊旁的可选扩展视图（例如 56dp 搜索按钮），居中于距胶囊 12dp 的 56dp 槽位 | null | 否 |
 | content                    | @Composable () -> Unit    | 导航栏的内容，直接放置 `FloatingNavigationBarItem` | -                       | 是       |
 

@@ -50,7 +50,7 @@ Scaffold(
 | materialEffect             | Boolean                | 绘制 COUI 17 边缘光、光斑, 以及 (存在 `LocalMaterialBackdrop` 时) 背景模糊 | `LocalCOUIMaterialEffectEnabled.current` | 否   |
 | defaultWindowInsetsPadding | Boolean                | 是否让胶囊避开导航栏与标题栏                                         | true                                        | 否   |
 | color                      | Color                  | 胶囊填充色; 存在背景模糊提供者时被模糊取代                           | FloatingEditToolbarDefaults.color()         | 否   |
-| shadowElevation            | Dp                     | 投影模糊半径; 0 关闭投影                                             | FloatingEditToolbarDefaults.ShadowElevation | 否   |
+| shadowElevation            | Dp                     | 阴影高度（开材质为 `SHADOW_CAUSTIC_DOWN`），0 关闭                                             | FloatingEditToolbarDefaults.ShadowElevation | 否   |
 | content                    | @Composable () -> Unit | 若干 `FloatingEditToolbarItem`                                       | -                                           | 是   |
 
 ### FloatingEditToolbarItem 属性

@@ -89,7 +89,7 @@ Scaffold(
 | defaultWindowInsetsPadding | Boolean                         | Keep the capsules above the navigation and caption bars  | true                                               | No       |
 | groupArrangement           | FloatingToolbarGroupArrangement | `Spread` (edges) or `Packed` (centred together)          | FloatingToolbarGroupArrangement.Spread             | No       |
 | color                      | Color                           | Capsule fill without the material blur                   | FloatingToolbarDefaults.defaultColor()             | No       |
-| shadowElevation            | Dp                              | Blur radius of the capsules' shadow; 0 disables it       | FloatingToolbarDefaults.ShadowElevation            | No       |
+| shadowElevation            | Dp                              | Shadow elevation of the capsules; 0 disables it       | FloatingToolbarDefaults.ShadowElevation            | No       |
 | colors                     | FloatingToolbarItemColors       | Item content colors                                      | FloatingToolbarDefaults.itemColors()               | No       |
 | overflowContentDescription | String                          | Accessibility label of the overflow item                 | FloatingToolbarDefaults.OverflowContentDescription | No       |
 
@@ -116,7 +116,7 @@ Scaffold(
 | color                      | Color                  | Background color of the toolbar        | FloatingToolbarDefaults.defaultColor() | No       |
 | cornerRadius               | Dp                     | Corner radius of the toolbar           | FloatingToolbarDefaults.CornerRadius   | No       |
 | outSidePadding             | PaddingValues          | Padding outside the toolbar            | FloatingToolbarDefaults.OutSidePadding | No       |
-| shadowElevation            | Dp                     | Blur radius of the caustic drop shadow; 0 disables it | FloatingToolbarDefaults.ShadowElevation | No |
+| shadowElevation            | Dp                     | Shadow elevation (`SHADOW_CAUSTIC_DOWN` with the material); 0 disables it | FloatingToolbarDefaults.ShadowElevation | No |
 | showDivider                | Boolean                | Show divider line around the toolbar   | false                                  | No       |
 | content                    | @Composable () -> Unit | Composable content area of the toolbar | -                                      | Yes      |
 

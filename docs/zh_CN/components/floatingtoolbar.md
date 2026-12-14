@@ -89,7 +89,7 @@ Scaffold(
 | defaultWindowInsetsPadding | Boolean                         | 是否让胶囊避开导航栏与标题栏                       | true                                               | 否       |
 | groupArrangement           | FloatingToolbarGroupArrangement | `Spread`（贴两侧）或 `Packed`（并排居中）          | FloatingToolbarGroupArrangement.Spread             | 否       |
 | color                      | Color                           | 无材质模糊时的胶囊底色                             | FloatingToolbarDefaults.defaultColor()             | 否       |
-| shadowElevation            | Dp                              | 胶囊阴影的模糊半径，0 表示关闭                     | FloatingToolbarDefaults.ShadowElevation            | 否       |
+| shadowElevation            | Dp                              | 胶囊的阴影高度，0 关闭                     | FloatingToolbarDefaults.ShadowElevation            | 否       |
 | colors                     | FloatingToolbarItemColors       | 条目内容颜色                                       | FloatingToolbarDefaults.itemColors()               | 否       |
 | overflowContentDescription | String                          | 溢出项的无障碍标签                                 | FloatingToolbarDefaults.OverflowContentDescription | 否       |
 
@@ -116,7 +116,7 @@ Scaffold(
 | color                      | Color                  | 工具栏背景颜色             | FloatingToolbarDefaults.defaultColor() | 否       |
 | cornerRadius               | Dp                     | 工具栏圆角半径             | FloatingToolbarDefaults.CornerRadius   | 否       |
 | outSidePadding             | PaddingValues          | 工具栏外部的内边距         | FloatingToolbarDefaults.OutSidePadding | 否       |
-| shadowElevation            | Dp                     | 焦散投影的模糊半径，0 表示关闭 | FloatingToolbarDefaults.ShadowElevation | 否   |
+| shadowElevation            | Dp                     | 阴影高度（开材质为 `SHADOW_CAUSTIC_DOWN`），0 关闭 | FloatingToolbarDefaults.ShadowElevation | 否   |
 | showDivider                | Boolean                | 是否显示工具栏周围的分割线 | false                                  | 否       |
 | content                    | @Composable () -> Unit | 工具栏内容区域的可组合函数 | -                                      | 是       |
 

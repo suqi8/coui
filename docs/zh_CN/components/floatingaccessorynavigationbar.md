@@ -83,7 +83,7 @@ FloatingNavigationBarAccessory(
 | color                      | Color                     | 无背景模糊时的胶囊填充色                 | FloatingNavigationBarDefaults.color()               | 否       |
 | cornerRadius               | Dp                        | 胶囊圆角                                 | FloatingNavigationBarDefaults.CornerRadius          | 否       |
 | horizontalOutSidePadding   | Dp                        | 小屏上的两侧内边距                       | FloatingNavigationBarDefaults.HorizontalOutSidePadding | 否    |
-| shadowElevation            | Dp                        | 胶囊阴影的模糊半径                       | FloatingNavigationBarDefaults.ShadowElevation       | 否       |
+| shadowElevation            | Dp                        | 阴影高度（开材质为 `SHADOW_CAUSTIC_DOWN`，否则 `SHADOW_LV3_B`），0 关闭                       | FloatingNavigationBarDefaults.ShadowElevation       | 否       |
 | startAccessory             | (@Composable () -> Unit)? | 胶囊起始侧的视图；null 不预留位置        | null                                                | 否       |
 | endAccessory               | (@Composable () -> Unit)? | 胶囊末尾侧的视图；null 不预留位置        | null                                                | 否       |
 | content                    | @Composable () -> Unit    | FloatingNavigationBarItem 列表           | -                                                   | 是       |
@@ -100,7 +100,7 @@ FloatingNavigationBarAccessory(
 | materialEffect     | Boolean     | 是否绘制材质、聚光与完整的图标切换效果     | `LocalCOUIMaterialEffectEnabled.current` | 否       |
 | color              | Color       | 无背景模糊时的填充色                       | FloatingNavigationBarDefaults.color()             | 否       |
 | iconTint           | Color       | 图标着色；Unspecified 不着色               | FloatingAccessoryNavigationBarDefaults.iconTint() | 否       |
-| shadowElevation    | Dp          | 投影的模糊半径                             | FloatingNavigationBarDefaults.ShadowElevation     | 否       |
+| shadowElevation    | Dp          | 附件的阴影高度，0 关闭                             | FloatingNavigationBarDefaults.ShadowElevation     | 否       |
 
 ### FloatingAccessoryNavigationBarDefaults
 
