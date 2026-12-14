@@ -38,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -128,7 +127,7 @@ import kotlinx.coroutines.launch
  * @param cornerRadius The capsule corner radius.
  * @param horizontalOutSidePadding The side padding on compact screens
  *   (coui_bottom_floating_navigation_bar_padding_horizontal).
- * @param shadowElevation The blur radius of the capsule's drop shadow; 0 disables it.
+ * @param shadowElevation The elevation of the bar's shadow, see [FloatingNavigationBar]; 0 disables it.
  * @param startAccessory The view at the capsule's start, laid out at its own size and centred on a
  *   56dp slot. `null` reserves no slot.
  * @param endAccessory The view at the capsule's end, laid out at its own size and centred on a 56dp
@@ -446,7 +445,8 @@ private fun AccessorySlot(
  *   Defaults to [LocalCOUIMaterialEffectEnabled].
  * @param color The fill without a backdrop (`setAccessoryBackgroundColor`).
  * @param iconTint The tint of [icon]; [Color.Unspecified] draws it untinted.
- * @param shadowElevation The blur radius of the drop shadow; 0 disables it.
+ * @param shadowElevation The elevation of the shadow (`COUIBottomFloatingAccessoryView`:
+ *   `SHADOW_CAUSTIC_DOWN` with the material, `SHADOW_LV3_B` without); 0 disables it.
  */
 @Composable
 fun FloatingNavigationBarAccessory(
@@ -497,7 +497,7 @@ fun FloatingNavigationBarAccessory(
         modifier = modifier
             .size(FloatingAccessoryNavigationBarDefaults.AccessorySize)
             .couiTouchMotion(interactionSource = interactionSource, enabled = touchMotionEnabled)
-            .then(if (shadowElevation > 0.dp) Modifier.dropShadow(shape = CircleShape, shadow = floatingNavigationBarShadow(shadowElevation)) else Modifier)
+            .floatingBarShadow(shadowElevation, materialEffect, CircleShape, FloatingAccessoryNavigationBarDefaults.AccessorySize / 2, isDark)
             // COUIBottomFloatingAccessoryView: the caustic light (level 5, coui_caustic_color_2).
             .then(
                 if (shaders != null) {

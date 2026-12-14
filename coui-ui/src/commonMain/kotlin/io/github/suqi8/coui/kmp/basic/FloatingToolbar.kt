@@ -36,7 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
@@ -94,7 +93,6 @@ import io.github.suqi8.coui.kmp.theme.COUIRoundCorner
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.theme.LocalDismissState
 import io.github.suqi8.coui.kmp.utils.graphicsLayerWithOverflow
-import io.github.suqi8.coui.kmp.utils.layerOverflow
 import io.github.suqi8.coui.kmp.window.WindowListPopup
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -134,8 +132,8 @@ import kotlinx.coroutines.launch
  * @param cornerRadius Corner radius of the [FloatingToolbar].
  * @param outSidePadding Padding outside the [FloatingToolbar]. The default keeps 16dp on every side,
  *   which centres a 44dp capsule in COUI's 76dp toolbar height.
- * @param shadowElevation The blur radius of the drop shadow, the COUI 17 caustic shadow
- *   (`setCausticShadowEffect`, elevation 24dp at alpha 45); 0 disables it.
+ * @param shadowElevation The elevation of the shadow (`SHADOW_CAUSTIC_DOWN` with the material,
+ *   `SHADOW_LV3_B` without); the default keeps the level's own, 0 disables it.
  * @param showDivider Whether to show the divider line around the [FloatingToolbar].
  * @param content The [Composable] content of the [FloatingToolbar].
  */
@@ -174,7 +172,7 @@ fun FloatingToolbar(
  * @param color The fill without the material blur.
  * @param cornerRadius The corner radius.
  * @param outSidePadding The padding outside the capsule.
- * @param shadowElevation The blur radius of the drop shadow; 0 disables it.
+ * @param shadowElevation The elevation of the shadow, see [FloatingToolbarDefaults.ShadowElevation]; 0 disables it.
  * @param showDivider Whether a divider line runs around the capsule.
  * @param modifier The modifier applied outside the capsule.
  * @param cornerWeight The corner weight of the fill, the backdrop and the edge light.
@@ -222,9 +220,8 @@ internal fun FloatingToolbarCapsule(
     } else {
         Modifier
     }
-    val hasShadow = shadowElevation > 0.dp
-    val shadow = remember(shadowElevation) { floatingNavigationBarShadow(shadowElevation) }
-    val shadowMod = if (hasShadow) Modifier.dropShadow(shape = shape, shadow = shadow) else Modifier
+    // COUIBottomFloatingToolbarMenuView: SHADOW_CAUSTIC_DOWN with the material, SHADOW_LV3_B without.
+    val shadowMod = Modifier.floatingBarShadow(shadowElevation, materialEffect, shape, cornerRadius, COUITheme.colorScheme.isDark)
 
     // updateBlurEffect: with the material the backdrop blur is the fill and the background turns
     // transparent; without a backdrop the opaque fill stays.
@@ -274,7 +271,7 @@ internal fun FloatingToolbarCapsule(
             .padding(outSidePadding)
             // The layer reaches past the toolbar, so a fade or render effect added to it never cuts
             // the shadow off.
-            .graphicsLayerWithOverflow(if (hasShadow) shadow.layerOverflow() else 0.dp) {
+            .graphicsLayerWithOverflow(floatingBarShadowOverflow(shadowElevation, materialEffect)) {
                 val s = scale.value.coerceAtLeast(0f)
                 scaleX = s
                 scaleY = s
@@ -458,8 +455,7 @@ object FloatingToolbarDefaults {
     fun defaultColor(): Color = FloatingNavigationBarDefaults.color()
 
     /**
-     * The blur radius of the drop shadow: the caustic shadow of `setCausticShadowEffect`
-     * (`ShadowUtils.setElevationToView(this, 7)`, `SHADOW_CAUSTIC_DOWN`: elevation 24dp, alpha 45),
+     * The shadow elevation: `ShadowUtils.setElevationToView(this, 7)` (`SHADOW_CAUSTIC_DOWN`, 24dp),
      * the same as [FloatingNavigationBarDefaults.ShadowElevation].
      */
     val ShadowElevation = FloatingNavigationBarDefaults.ShadowElevation
@@ -692,7 +688,7 @@ data class FloatingToolbarItemColors(
  * @param defaultWindowInsetsPadding Whether to keep the capsules above the navigation and caption bars.
  * @param groupArrangement How the groups are placed.
  * @param color The capsule fill without the material blur.
- * @param shadowElevation The blur radius of the capsules' drop shadow; 0 disables it.
+ * @param shadowElevation The elevation of the capsules' shadow; 0 disables it.
  * @param colors The item content colors.
  * @param overflowContentDescription The accessibility label of the overflow item.
  */

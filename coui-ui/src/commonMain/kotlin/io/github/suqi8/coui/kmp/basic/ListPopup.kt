@@ -38,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -63,7 +62,6 @@ import androidx.compose.ui.layout.ParentDataModifier
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -87,7 +85,9 @@ import io.github.suqi8.coui.kmp.anim.SinOutEasing
 import io.github.suqi8.coui.kmp.anim.folmeSpring
 import io.github.suqi8.coui.kmp.effect.MaterialBlurBlendMode
 import io.github.suqi8.coui.kmp.effect.MaterialBlurSpec
+import io.github.suqi8.coui.kmp.effect.OplusShadowLevel
 import io.github.suqi8.coui.kmp.effect.TouchMotionState
+import io.github.suqi8.coui.kmp.effect.oplusShadow
 import io.github.suqi8.coui.kmp.interfaces.ExperimentalScrollBarApi
 import io.github.suqi8.coui.kmp.squircle.addSquircleRect
 import io.github.suqi8.coui.kmp.squircle.isSquircleEnabled
@@ -97,17 +97,17 @@ import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.utils.COUILayoutGrid
 import io.github.suqi8.coui.kmp.utils.CouiHapticEffect
 import io.github.suqi8.coui.kmp.utils.rememberCouiHaptic
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sqrt
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private fun PopupPositionProvider.Align.resolve(layoutDirection: LayoutDirection): PopupPositionProvider.Align {
     if (layoutDirection == LayoutDirection.Ltr) return this
@@ -1855,86 +1855,21 @@ internal val PopupCornerWeight = COUIRoundCorner.Normal.Weight
 @Composable
 internal fun popupSurfaceColor(): Color = COUITheme.colorScheme.backgroundTop
 
-/**
- * The OPlus light-source shadow a COUI 17 popup casts (`RoundFrameLayout.setClipMode` →
- * `ShadowUtils.setElevationToView(this, 3)`, `SHADOW_LV4`): the elevation, the light position and
- * radius from `coui_shadow_*_level4` (light: 180dp, y -200dp, z 10000dp, r 2000dp; `values-night`:
- * 36dp, y -1500dp, r 12000dp) and the shadow color alpha `coui_shadow_color_lv4` (48 / 150).
- *
- * The renderer (Skia `SkShadowUtils`, which HWUI draws shadows with) turns that into two layers:
- * - **Spot**: the outline offset away from the light by `e * (y - lightY) / (lightZ - e)` and blurred
- *   over the penumbra `lightR * e / (lightZ - e)`, at `colorAlpha * spotShadowAlpha`.
- * - **Ambient**: the outline blurred by `e / 2` (`kAmbientHeightFactor * kAmbientGeomFactor`) without
- *   offset, at `colorAlpha * ambientShadowAlpha / (1 + e / 128)`.
- *
- * COUI's themes leave `spotShadowAlpha` / `ambientShadowAlpha` alone, so the framework defaults
- * (0.19 / 0.039) apply. A Compose blur radius `r` fades over about `1.5 r`, so the penumbra is
- * divided by 1.5.
- */
-@Immutable
-internal data class PopupShadowSpec(
-    val elevation: Dp,
-    val lightY: Dp,
-    val lightZ: Dp,
-    val lightRadius: Dp,
-    val colorAlpha: Float,
-) {
-    /** The spot blur radius: the penumbra as a Compose blur radius. */
-    val spotRadius: Dp
-        get() = lightRadius * (elevation / (lightZ - elevation)) / PENUMBRA_PER_BLUR_RADIUS
-
-    /** The spot alpha (`colorAlpha * spotShadowAlpha`). */
-    val spotAlpha: Float
-        get() = colorAlpha * SPOT_SHADOW_ALPHA
-
-    /** The ambient blur radius (`SkShadowUtils` ambient blur, `e / 2`). */
-    val ambientRadius: Dp
-        get() = elevation / 2f
-
-    /** The ambient alpha (`colorAlpha * ambientShadowAlpha / (1 + e / 128)`). */
-    val ambientAlpha: Float
-        get() = colorAlpha * AMBIENT_SHADOW_ALPHA / (1f + elevation.value / 128f)
-
-    /** The spot offset of an outline centred [centerY] dp down the window. */
-    fun spotOffsetY(centerY: Dp): Dp {
-        if (elevation <= 0.dp || lightZ <= elevation) return 0.dp
-        return elevation * ((centerY - lightY) / (lightZ - elevation))
-    }
-
-    companion object {
-        private const val SPOT_SHADOW_ALPHA = 0.19f
-        private const val AMBIENT_SHADOW_ALPHA = 0.039f
-        private const val PENUMBRA_PER_BLUR_RADIUS = 1.5f
-
-        val Light = PopupShadowSpec(180.dp, (-200).dp, 10000.dp, 2000.dp, 48f / 255f)
-        val Dark = PopupShadowSpec(36.dp, (-1500).dp, 10000.dp, 12000.dp, 150f / 255f)
-    }
-}
 
 /**
- * Casts the popup's [PopupShadowSpec] shadow under [shape]: the ambient layer, then the spot layer
- * whose offset follows where the surface sits below the light. [alpha] scales both, as the
- * `RoundFrameLayout` override outline alpha does while a compact sub menu grows.
+ * Casts the popup's shadow outside [shape]: `RoundFrameLayout.setClipMode` →
+ * `ShadowUtils.setElevationToView(this, 3)` (`SHADOW_LV4`), drawn as libhwui renders a view shadow
+ * ([OplusShadowLevel.Level4]). [alpha] scales it, as the `RoundFrameLayout` override outline alpha
+ * does while a compact sub menu grows.
  */
 @Composable
-internal fun Modifier.popupDropShadow(shape: Shape, alpha: () -> Float = { 1f }): Modifier {
-    val spec = if (COUITheme.colorScheme.isDark) PopupShadowSpec.Dark else PopupShadowSpec.Light
-    val centerY = remember { mutableFloatStateOf(Float.NaN) }
-    return this
-        .onGloballyPositioned { coordinates ->
-            centerY.floatValue = coordinates.positionInWindow().y + coordinates.size.height / 2f
-        }
-        .dropShadow(shape) {
-            radius = spec.ambientRadius.toPx()
-            color = Color.Black.copy(alpha = spec.ambientAlpha * alpha().coerceIn(0f, 1f))
-        }
-        .dropShadow(shape) {
-            val y = centerY.floatValue.takeUnless { it.isNaN() } ?: 0f
-            radius = spec.spotRadius.toPx()
-            offset = Offset(0f, spec.spotOffsetY((y / density).dp).toPx())
-            color = Color.Black.copy(alpha = spec.spotAlpha * alpha().coerceIn(0f, 1f))
-        }
-}
+internal fun Modifier.popupDropShadow(shape: Shape, alpha: () -> Float = { 1f }): Modifier = this.oplusShadow(
+    level = OplusShadowLevel.Level4,
+    shape = shape,
+    cornerRadius = PopupCornerRadius,
+    isDark = COUITheme.colorScheme.isDark,
+    casterAlpha = alpha,
+)
 
 internal fun safeTransformOrigin(x: Float, y: Float): TransformOrigin {
     val safeX = if (x.isNaN() || x < 0f) 0f else x

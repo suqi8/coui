@@ -46,7 +46,6 @@ import androidx.compose.ui.Alignment.Companion.CenterHorizontally
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -54,10 +53,10 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
-import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -84,7 +83,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -97,6 +95,7 @@ import io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled
 import io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop
 import io.github.suqi8.coui.kmp.effect.MaterialBackdropProvider
 import io.github.suqi8.coui.kmp.effect.MaterialBackdropSpec
+import io.github.suqi8.coui.kmp.effect.OplusShadowLevel
 import io.github.suqi8.coui.kmp.effect.ShadowEdgePresets
 import io.github.suqi8.coui.kmp.effect.ShadowEdgeShader
 import io.github.suqi8.coui.kmp.effect.SpotLightShader
@@ -108,6 +107,7 @@ import io.github.suqi8.coui.kmp.effect.causticLuminance
 import io.github.suqi8.coui.kmp.effect.causticShadow
 import io.github.suqi8.coui.kmp.effect.couiTouchMotion
 import io.github.suqi8.coui.kmp.effect.frameworkContentLuminance
+import io.github.suqi8.coui.kmp.effect.oplusShadow
 import io.github.suqi8.coui.kmp.effect.splitFrameworkStroke
 import io.github.suqi8.coui.kmp.shader.RuntimeShader
 import io.github.suqi8.coui.kmp.shader.asBrush
@@ -188,7 +188,8 @@ import kotlinx.coroutines.launch
  *   wider ones the pair is centred.
  * @param horizontalOutSidePadding The minimum distance between the capsule and the bar's sides. When
  *   the items do not fit, they shrink equally.
- * @param shadowElevation The blur radius of the capsule's drop shadow; 0 disables it.
+ * @param shadowElevation The elevation of the capsule's shadow (`ShadowUtils.SHADOW_CAUSTIC_DOWN`
+ *   with the material, `SHADOW_LV3_B` without); the default keeps the level's own, 0 disables it.
  * @param expansion An optional view shown beside the capsule while [expansionVisible], laid out at
  *   its own size and centred on a 56dp slot.
  * @param content The content of the [FloatingNavigationBar], [FloatingNavigationBarItem]s placed
@@ -481,7 +482,7 @@ internal fun FloatingNavigationBarCapsule(
     val isDark = COUITheme.colorScheme.isDark
     val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
     val dividerColor = COUITheme.colorScheme.divider
-    val shadowOverflow = if (shadowElevation > 0.dp) floatingNavigationBarShadow(shadowElevation).layerOverflow() else 0.dp
+    val shadowOverflow = floatingBarShadowOverflow(shadowElevation, materialEffect)
 
     // doMenuViewShowOrHideAnim, melt-ball (COUI 17) springs.
     val alpha = remember { Animatable(if (visible) 1f else 0f) }
@@ -626,7 +627,7 @@ internal fun FloatingNavigationBarCapsule(
                     Modifier.clearAndSetSemantics { }
                 },
             )
-            .then(if (shadowElevation > 0.dp) Modifier.dropShadow(shape = shape, shadow = floatingNavigationBarShadow(shadowElevation)) else Modifier)
+            .floatingBarShadow(shadowElevation, materialEffect, shape, cornerRadius, isDark)
             .then(
                 if (visible) {
                     Modifier.pointerInput(state, shaders != null) {
@@ -1033,13 +1034,10 @@ object FloatingNavigationBarDefaults {
         .exclude(WindowInsets(bottom = VerticalOutSidePadding - NavigationBarDistance))
 
     /**
-     * The blur radius of the drop shadow: the COUI 17 caustic shadow
-     * (`ShadowUtils.SHADOW_CAUSTIC_DOWN`, elevation 24dp, alpha 45, light 320dp above at 1600dp).
-     * The caustic light layer (`BaseBottomFloatingMenuView.setCausticShadowEffect`:
-     * `coui_caustic_color_2` #42FFFFFF, `_level4` layout offsets 0/0/0/4.9dp, sdf width 10.4dp) is
-     * not reproduced: COUI only hands these values to the Oplus `RenderNode.setOutlineCausticShadow*`
-     * natives (`OplusMaterialUtil`), and the light itself is drawn inside the vendor `libhwui`; no
-     * shader for it ships in the app or the framework jar.
+     * The shadow elevation of the floating bars, `ShadowUtils.SHADOW_CAUSTIC_DOWN`'s 24dp: the
+     * light 320dp above the bar at a 1600dp radius, colour alpha 45, drawn as libhwui renders a
+     * view shadow (see [OplusShadowLevel]). Without the material the bars take `SHADOW_LV3_B`
+     * instead; this value then keeps that level's own elevation.
      */
     val ShadowElevation = 24.dp
 
@@ -1205,15 +1203,42 @@ private const val EXPANSION_LAYOUT_ID = "floatingNavigationBarExpansion"
 private const val LARGE_ICON_LAYOUT_ID = "floatingNavigationBarLargeIcon"
 
 /**
- * The caustic shadow approximated as a drop shadow of [radius] at alpha 45/255, offset down by
- * `radius x 320 / 1600` (the light sits 320dp above the capsule at a 1600dp radius).
+ * The shadow level of the floating bars: `BaseBottomFloatingMenuView.updateOuterShadow` sets
+ * `ShadowUtils.SHADOW_CAUSTIC_DOWN` with the material and `SHADOW_LV3_B` without (as do the
+ * accessory and the toolbars).
  */
-internal fun floatingNavigationBarShadow(radius: Dp): Shadow = Shadow(
-    radius = radius,
-    color = Color.Black,
-    offset = DpOffset(0.dp, radius * 0.2f),
-    alpha = 45f / 255f,
-)
+internal fun floatingBarShadowLevel(materialEffect: Boolean): OplusShadowLevel =
+    if (materialEffect) OplusShadowLevel.CausticDown else OplusShadowLevel.Level3B
+
+/**
+ * Draws the floating bar shadow ([floatingBarShadowLevel]) outside [shape]. [shadowElevation]
+ * scales the level's elevation, [FloatingNavigationBarDefaults.ShadowElevation] keeping it as is;
+ * 0 removes the shadow.
+ */
+internal fun Modifier.floatingBarShadow(
+    shadowElevation: Dp,
+    materialEffect: Boolean,
+    shape: Shape,
+    cornerRadius: Dp,
+    isDark: Boolean,
+): Modifier = if (shadowElevation <= 0.dp) {
+    this
+} else {
+    oplusShadow(
+        level = floatingBarShadowLevel(materialEffect),
+        shape = shape,
+        cornerRadius = cornerRadius,
+        isDark = isDark,
+        elevationScale = { shadowElevation / FloatingNavigationBarDefaults.ShadowElevation },
+    )
+}
+
+/** How far [floatingBarShadow] reaches past the bar, for the layers that render it offscreen. */
+internal fun floatingBarShadowOverflow(shadowElevation: Dp, materialEffect: Boolean): Dp = if (shadowElevation <= 0.dp) {
+    0.dp
+} else {
+    floatingBarShadowLevel(materialEffect).layerOverflow() * max(1f, shadowElevation / FloatingNavigationBarDefaults.ShadowElevation)
+}
 
 /**
  * Feeds [ShadowEdgeShader] the `TYPE_FRAMEWORK_CAPSULE_3` stroke of the capsule: edge and inner

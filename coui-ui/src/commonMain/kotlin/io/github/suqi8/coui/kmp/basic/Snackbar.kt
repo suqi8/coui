@@ -45,11 +45,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -70,10 +68,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import io.github.suqi8.coui.kmp.effect.OplusShadowLevel
+import io.github.suqi8.coui.kmp.effect.oplusShadow
 import io.github.suqi8.coui.kmp.icon.COUIIcons
 import io.github.suqi8.coui.kmp.icon.basic.Close
 import io.github.suqi8.coui.kmp.icon.basic.SearchCleanup
@@ -85,12 +84,12 @@ import io.github.suqi8.coui.kmp.utils.COUILayoutGrid
 import io.github.suqi8.coui.kmp.utils.layerOverflow
 import io.github.suqi8.coui.kmp.utils.layerOverflowInner
 import io.github.suqi8.coui.kmp.utils.layerOverflowOuter
+import kotlin.math.abs
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlin.math.abs
 
 /**
  * Possible durations of the [Snackbar].
@@ -498,7 +497,8 @@ fun Snackbar(
             // COUI card margins: grid_guide_column_card_margin_start (16dp) on each side.
             .padding(horizontal = 16.dp, vertical = SnackbarItemVerticalMargin)
             .widthIn(max = maxWidth)
-            .dropShadow(shape = shape, shadow = if (isDark) SnackbarShadowDark else SnackbarShadowLight)
+            // COUISnackBar: ShadowUtils.setElevationToView(layout, SHADOW_LV3_B).
+            .oplusShadow(OplusShadowLevel.Level3B, shape, radius, isDark)
             .pointerInput(Unit) {
                 detectTapGestures { /* Consume click */ }
             },
@@ -778,30 +778,8 @@ private val SnackbarShadowExtent = SnackbarShadowRadius * 1.16f
  */
 internal val SnackbarHostShadowClearance = SnackbarShadowExtent - SnackbarShadowOffsetY - SnackbarItemVerticalMargin
 
-/**
- * `ShadowUtils.setElevationToView(layout, 2, ...)` in light schemes: the Oplus light-source shadow
- * at alpha 40/255, approximated by a soft drop shadow.
- */
-private val SnackbarShadowLight = Shadow(
-    radius = SnackbarShadowRadius,
-    color = Color.Black,
-    alpha = 0.14f,
-    offset = DpOffset(x = 0.dp, y = SnackbarShadowOffsetY),
-)
-
-/**
- * The dark-scheme twin of [SnackbarShadowLight]: the shadow alpha rises to 120/255
- * (`integers.xml` night), so the approximation is roughly three times as dense.
- */
-private val SnackbarShadowDark = Shadow(
-    radius = SnackbarShadowRadius,
-    color = Color.Black,
-    alpha = 0.4f,
-    offset = DpOffset(x = 0.dp, y = SnackbarShadowOffsetY),
-)
-
 /** How far the snack bar shadow reaches past the outline, kept inside the show / dismiss layer. */
-private val SnackbarShadowOverflow = SnackbarShadowLight.layerOverflow()
+private val SnackbarShadowOverflow = OplusShadowLevel.Level3B.layerOverflow()
 
 /** The vertical clearance of the leading icon (COUI coui_snack_bar_icon_margin_top_horizontal). */
 private val SnackbarIconVerticalMargin = 16.dp
@@ -1042,7 +1020,8 @@ fun NotificationSnackbar(
                 translationY = offsetY.value
             }
             .then(swipeModifier)
-            .dropShadow(shape = shape, shadow = if (isDark) SnackbarShadowDark else SnackbarShadowLight),
+            // COUINotificationSnackBar: ShadowUtils.setElevationToView(layout, SHADOW_LV3_B).
+            .oplusShadow(OplusShadowLevel.Level3B, shape, cornerRadius, isDark),
         shape = shape,
         color = colors.containerColor,
         contentColor = colors.titleColor,

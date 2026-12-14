@@ -23,7 +23,6 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -32,10 +31,8 @@ import androidx.compose.ui.graphics.isSupported
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import io.github.suqi8.coui.kmp.shader.RuntimeShader
 import io.github.suqi8.coui.kmp.shader.asBrush
@@ -140,11 +137,6 @@ object COUIMaterialEffect {
         val scope = rememberCoroutineScope()
 
         val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
-        // The panel's shadow, drawn only outside the panel: the filters below must see the page as
-        // it is, as the HWUI shadow of a translucent COUI button leaves it (a shadow under the
-        // panel darkened the filtered fill by about 5 levels).
-        val shadowContext = LocalGraphicsContext.current.shadowContext
-        val shadowPainter = remember(shadowContext, shape) { shadowContext.createDropShadowPainter(shape, MaterialShadow) }
         val blendSupported = remember { BlendMode.ColorDodge.isSupported() && BlendMode.Luminosity.isSupported() }
         val hoverMaskColor = if (isDark) HoverMaskDark else HoverMaskLight
 
@@ -155,6 +147,9 @@ object COUIMaterialEffect {
                 enabled = motionEnabled,
                 touchSuppressed = touchMotionSuppressed,
             )
+            // ToolbarMaterialEffectDelegate.setElevationToView(view, SHADOW_CAUSTIC_UPPER): the
+            // view shadow, drawn outside the panel only.
+            .oplusShadow(OplusShadowLevel.CausticUpper, shape, cornerRadius, isDark)
             // ToolbarMaterialEffectDelegate: the caustic light (level 2, coui_caustic_color_1).
             .then(
                 if (shaders != null) {
@@ -202,9 +197,6 @@ object COUIMaterialEffect {
                 }
 
                 onDrawWithContent {
-                    clipPath(outline, clipOp = ClipOp.Difference) {
-                        with(shadowPainter) { draw(size) }
-                    }
                     clipPath(outline) {
                         // Inside an offscreen ancestor layer the filters need the page beneath.
                         val base = offscreenBase?.invoke() ?: Color.Unspecified
@@ -510,21 +502,13 @@ object COUIMaterialEffect {
             }
     }
 
-    /** `ShadowUtils` level 6: 16dp elevation at alpha 30/255, lit from 160dp above (r 800dp). */
-    private val MaterialShadow = Shadow(
-        radius = 16.dp,
-        color = Color.Black,
-        offset = DpOffset(0.dp, 3.2.dp),
-        alpha = 30f / 255f,
-    )
-
     /**
      * How far a [materialPanel] shadow reaches past the panel. A layer that fades, scales or blurs
      * a material panel grows its bounds by this much (`graphicsLayerWithOverflow`), or the shadow
      * is cut off while the layer renders offscreen.
      */
     internal val ShadowOverflow: Dp
-        get() = MaterialShadow.layerOverflow()
+        get() = OplusShadowLevel.CausticUpper.layerOverflow()
 
     // TYPE_FRAMEWORK_TOP_BAR colour filters (COUIMaterialBlurEffect).
     private val FilterLight1 = Color(0x66333333)

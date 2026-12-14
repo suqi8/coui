@@ -46,10 +46,6 @@ class FloatingActionButtonTest {
         // 60dp at 10000dp under a 2000dp light: a ~12dp penumbra.
         val penumbra = FloatingActionButtonDefaults.shadowPenumbra(60.dp).value
         assertTrue(abs(penumbra - 12.07f) < 0.01f, "penumbra $penumbra")
-        // A button centred 700dp down, lit from 800dp above the window: ~9dp down.
-        val offset = fabSpotShadowOffsetY(centerY = 700f, elevation = 60f, lightY = -800f, lightZ = 10000f)
-        assertTrue(abs(offset - 9.054f) < 0.01f, "offset $offset")
-        assertEquals(0f, fabSpotShadowOffsetY(700f, 0f, -800f, 10000f))
     }
 
     @Test

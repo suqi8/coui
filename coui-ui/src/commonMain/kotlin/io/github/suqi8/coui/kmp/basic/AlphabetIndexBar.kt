@@ -25,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -33,7 +32,6 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -52,22 +50,23 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
+import io.github.suqi8.coui.kmp.effect.OplusShadowLevel
+import io.github.suqi8.coui.kmp.effect.oplusShadow
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.theme.PlatformDefaultFontFamily
 import io.github.suqi8.coui.kmp.utils.CouiHapticEffect
 import io.github.suqi8.coui.kmp.utils.rememberCouiScaledHaptic
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * An [AlphabetIndexBar] component with COUI style.
@@ -291,7 +290,8 @@ private fun IndexBubble(
     }
     Box(
         modifier = Modifier
-            .dropShadow(CircleShape, BubbleShadow)
+            // COUITouchSearchView: ShadowUtils.setElevationToView(popup, SHADOW_LV3_B).
+            .oplusShadow(OplusShadowLevel.Level3B, CircleShape, BubbleCornerRadius, COUITheme.colorScheme.isDark)
             .background(colors.bubbleColor, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
@@ -686,16 +686,8 @@ private val CollectStarPopupIcon: ImageVector by lazy {
     }.build()
 }
 
-/**
- * The bubble shadow, approximating ShadowUtils.setElevationToView with
- * support_shadow_size_level_five (30dp) and the #88000000 outline spot color.
- */
-private val BubbleShadow = Shadow(
-    radius = 24.dp,
-    color = Color.Black,
-    offset = DpOffset(0.dp, 8.dp),
-    alpha = 0.1f,
-)
+/** The bubble is a circle: any radius past half its size. */
+private val BubbleCornerRadius = 1000.dp
 
 private val EmptyHidden = IntArray(0)
 

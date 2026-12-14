@@ -31,7 +31,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -39,7 +38,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -47,31 +45,22 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.suqi8.coui.kmp.effect.CausticShadowSpec
@@ -80,6 +69,7 @@ import io.github.suqi8.coui.kmp.effect.FrameworkShadowBlendMode
 import io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled
 import io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop
 import io.github.suqi8.coui.kmp.effect.MaterialBackdropSpec
+import io.github.suqi8.coui.kmp.effect.OplusShadowLevel
 import io.github.suqi8.coui.kmp.effect.ShadowEdgePresets
 import io.github.suqi8.coui.kmp.effect.ShadowEdgeShader
 import io.github.suqi8.coui.kmp.effect.SpotLightShader
@@ -91,6 +81,7 @@ import io.github.suqi8.coui.kmp.effect.causticShadow
 import io.github.suqi8.coui.kmp.effect.couiPressScale
 import io.github.suqi8.coui.kmp.effect.flatten
 import io.github.suqi8.coui.kmp.effect.frameworkContentLuminance
+import io.github.suqi8.coui.kmp.effect.oplusShadow
 import io.github.suqi8.coui.kmp.effect.splitFrameworkStroke
 import io.github.suqi8.coui.kmp.shader.RuntimeShader
 import io.github.suqi8.coui.kmp.shader.asBrush
@@ -829,17 +820,20 @@ private fun ChipTabSurface(
     val hoverMask = COUITheme.colorScheme.hover
     val focusOutline = COUITheme.colorScheme.focusOutline
     val shadowShape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
-    // Where the chip sits below the light source, for the spot shadow offset.
-    val centerY = remember { mutableFloatStateOf(0f) }
 
     CompositionLocalProvider(LocalContentColor provides contentColor) {
         Box(
             modifier = modifier
                 .couiPressScale(pressed = isPressed, enabled = enabled)
-                .onGloballyPositioned { coordinates ->
-                    centerY.floatValue = coordinates.positionInWindow().y + coordinates.size.height / 2f
-                }
-                .chipTabShadow(shadowShape, isDark, { checkedLayer.value }, { centerY.floatValue })
+                // COUIChipTab.applyShadow: setElevationToView(chip, SHADOW_CAUSTIC_UPPER or
+                // SHADOW_LV3_A, checkedLayerAlpha), the elevation growing with the selection.
+                .oplusShadow(
+                    level = if (materialEffect) OplusShadowLevel.CausticUpper else OplusShadowLevel.Level3A,
+                    shape = shadowShape,
+                    cornerRadius = cornerRadius,
+                    isDark = isDark,
+                    elevationScale = { checkedLayer.value },
+                )
                 // COUIChipTab.setCausticShadow: the caustic light (level 1, coui_caustic_color_3)
                 // fading in with the checked layer.
                 .then(
@@ -1010,56 +1004,6 @@ private fun ChipTabSurface(
     }
 }
 
-/**
- * `ShadowUtils.setElevationToView(chip, 5, checkedLayerAlpha)` (`SHADOW_LV3_A`), the light-source
- * shadow a selected chip tab casts: elevation coui_shadow_elevation_level3a 100dp scaled by the
- * checked layer alpha, colour alpha coui_shadow_color_lv3a 34 / 68, light 10000dp above at
- * y -200dp (-240dp in values-night) with radius 2000dp. As for the popups, the renderer splits it
- * into an ambient layer (blur `e / 2`, alpha `c * 0.039 / (1 + e / 128)`) and a spot layer (offset
- * `e * (y - lightY) / (lightZ - e)`, penumbra `lightR * e / (lightZ - e)` drawn as a blur of a
- * third less, alpha `c * 0.19`). The material chip adds the caustic light (see [causticShadow]).
- *
- * The shadow is drawn only outside the chip, as the renderer leaves a translucent view's content
- * untouched: drawn under it, the shadow showed through the half-faded surface and turned the chip
- * almost black while the selection cross-faded.
- */
-@Composable
-private fun Modifier.chipTabShadow(
-    shape: Shape,
-    isDark: Boolean,
-    checkedLayer: () -> Float,
-    centerY: () -> Float,
-): Modifier {
-    val colorAlpha = if (isDark) CHIP_TAB_SHADOW_COLOR_ALPHA_DARK else CHIP_TAB_SHADOW_COLOR_ALPHA_LIGHT
-    val lightY = if (isDark) ChipTabShadowLightYDark else ChipTabShadowLightYLight
-    val shadowContext = LocalGraphicsContext.current.shadowContext
-    return this.drawBehind {
-        val elevation = ChipTabShadowElevation.toPx() * checkedLayer().coerceIn(0f, 1f)
-        if (elevation <= 0f) return@drawBehind
-        val outline = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawBehind)) }
-        val ambient = Shadow(
-            radius = (elevation / 2f).toDp(),
-            color = Color.Black,
-            alpha = colorAlpha * CHIP_TAB_AMBIENT_SHADOW_ALPHA / (1f + elevation / density / 128f),
-        )
-        val lightZ = ChipTabShadowLightZ.toPx()
-        val spot = if (elevation < lightZ) {
-            Shadow(
-                radius = (ChipTabShadowLightRadius.toPx() * (elevation / (lightZ - elevation)) / CHIP_TAB_PENUMBRA_PER_BLUR_RADIUS).toDp(),
-                color = Color.Black,
-                offset = DpOffset(0.dp, (elevation * (centerY() - lightY.toPx()) / (lightZ - elevation)).toDp()),
-                alpha = colorAlpha * CHIP_TAB_SPOT_SHADOW_ALPHA,
-            )
-        } else {
-            null
-        }
-        clipPath(outline, clipOp = ClipOp.Difference) {
-            with(shadowContext.createDropShadowPainter(shape, ambient)) { draw(size) }
-            if (spot != null) with(shadowContext.createDropShadowPainter(shape, spot)) { draw(size) }
-        }
-    }
-}
-
 /** The three runtime shaders of a material chip tab. */
 private class ChipTabShaders(
     val shadowPass: RuntimeShader,
@@ -1155,20 +1099,6 @@ private const val CHIP_TAB_SPOT_LIGHT_HEIGHT = 200f
 private const val CHIP_TAB_SPOT_AMBIENT = 0.1f
 private const val CHIP_TAB_SPOT_DIFFUSE = 0.5f
 
-// ShadowUtils SHADOW_LV3_A (coui_shadow_*_level3a, coui_shadow_color_lv3a).
-private val ChipTabShadowElevation = 100.dp
-private val ChipTabShadowLightYLight = (-200).dp
-private val ChipTabShadowLightYDark = (-240).dp
-private val ChipTabShadowLightZ = 10000.dp
-private val ChipTabShadowLightRadius = 2000.dp
-private const val CHIP_TAB_SHADOW_COLOR_ALPHA_LIGHT = 34f / 255f
-private const val CHIP_TAB_SHADOW_COLOR_ALPHA_DARK = 68f / 255f
-
-// The framework spotShadowAlpha / ambientShadowAlpha defaults, and the penumbra a Compose blur
-// radius covers.
-private const val CHIP_TAB_SPOT_SHADOW_ALPHA = 0.19f
-private const val CHIP_TAB_AMBIENT_SHADOW_ALPHA = 0.039f
-private const val CHIP_TAB_PENUMBRA_PER_BLUR_RADIUS = 1.5f
 
 // COUIMaterialBlurEffect TYPE_CONTENT_CHIP_TAB*.
 private val ChipTabBlurLight = MaterialBackdropSpec(40f, Color(0x144E4E4E), BlendMode.ColorDodge, Color(0x14606060), BlendMode.Luminosity)

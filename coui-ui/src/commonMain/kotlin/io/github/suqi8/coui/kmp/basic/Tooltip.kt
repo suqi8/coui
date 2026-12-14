@@ -49,7 +49,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -65,7 +64,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.graphics.vector.toPath
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -107,11 +105,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import io.github.suqi8.coui.kmp.effect.OplusShadowLevel
+import io.github.suqi8.coui.kmp.effect.oplusShadow
 import io.github.suqi8.coui.kmp.squircle.SquircleShape
 import io.github.suqi8.coui.kmp.squircle.addSquircleRect
 import io.github.suqi8.coui.kmp.squircle.isSquircleEnabled
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.theme.LocalContentColor
+import kotlin.jvm.JvmInline
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
@@ -119,11 +124,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
-import kotlin.jvm.JvmInline
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.roundToInt
-import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * The preferred position of a tooltip relative to its anchor. [Start] / [End] resolve to [Left] /
@@ -803,7 +803,15 @@ fun TooltipScope.TooltipBubble(
     val isDark = COUITheme.colorScheme.isDark
 
     val shadow = if (showing) {
-        Modifier.dropShadow(shape = shape, shadow = if (isDark) TooltipShadowDark else TooltipShadowLight)
+        // COUIToolTips: ShadowUtils.setElevationToView(panel, SHADOW_LV4), the body's shadow.
+        Modifier.oplusShadow(
+            level = OplusShadowLevel.Level4,
+            shape = shape,
+            cornerRadius = cornerRadius,
+            isDark = isDark,
+            casterInsetX = insetLeft,
+            casterInsetY = insetTop,
+        )
     } else {
         Modifier
     }
@@ -941,15 +949,6 @@ private class TooltipBubbleShape(
     }
 }
 
-/**
- * COUI SHADOW_LV4 (`ShadowUtils.setElevationToView(view, 3, …)` on the panel and the arrow), the
- * same calibration as the popup menu: 26.66dp blur at 13.7% black (`coui_shadow_color_lv4` 48/255),
- * 3.33dp down.
- */
-private val TooltipShadowLight = Shadow(radius = 26.66.dp, color = Color.Black, alpha = 0.137f, offset = DpOffset(0.dp, 3.33.dp))
-
-/** The dark SHADOW_LV4: `coui_shadow_color_lv4` rises to 150/255 at a 36dp elevation. */
-private val TooltipShadowDark = Shadow(radius = 26.66.dp, color = Color.Black, alpha = 0.43f, offset = DpOffset(0.dp, 3.33.dp))
 
 /**
  * A [TooltipStyle.Default] tooltip with a text body (`COUIDefaultBubbleStyleImpl`).

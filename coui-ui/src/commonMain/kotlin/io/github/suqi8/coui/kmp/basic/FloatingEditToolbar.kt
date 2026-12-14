@@ -31,7 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -127,7 +126,7 @@ import kotlinx.coroutines.launch
  * @param defaultWindowInsetsPadding Whether to keep the capsule above the navigation and caption bars.
  * @param color The capsule fill. Defaults to COUI's opaque `?couiColorBar`; replaced by the backdrop
  *   blur when a [LocalMaterialBackdrop] provider is present and [materialEffect] is on.
- * @param shadowElevation The blur radius of the capsule's drop shadow; 0 disables it.
+ * @param shadowElevation The elevation of the capsule's shadow, see [FloatingNavigationBar]; 0 disables it.
  * @param content The [FloatingEditToolbarItem]s, placed directly inside.
  */
 @Composable
@@ -298,7 +297,7 @@ private fun FloatingEditToolbarCapsule(
         },
         modifier = Modifier
             .couiTouchMotion(interactionSource = null, enabled = feedback)
-            .then(if (shadowElevation > 0.dp) Modifier.dropShadow(shape = shape, shadow = floatingNavigationBarShadow(shadowElevation)) else Modifier)
+            .floatingBarShadow(shadowElevation, materialEffect, shape, cornerRadius, isDark)
             .then(
                 if (visible) {
                     Modifier.pointerInput(state, shaders != null) {
@@ -651,7 +650,7 @@ object FloatingEditToolbarDefaults {
     /** The label text size in the wide style: `dp2px(14)` (`applyEditToolbarHorizontalStyle`). */
     val LabelTextSizeHorizontal = 14.dp
 
-    /** The blur radius of the drop shadow, the caustic shadow of [FloatingNavigationBarDefaults.ShadowElevation]. */
+    /** The shadow elevation, [FloatingNavigationBarDefaults.ShadowElevation]. */
     val ShadowElevation = FloatingNavigationBarDefaults.ShadowElevation
 
     /** The opaque capsule fill, COUI's non-blur fallback `?couiColorBar` (see [FloatingNavigationBarDefaults.color]). */

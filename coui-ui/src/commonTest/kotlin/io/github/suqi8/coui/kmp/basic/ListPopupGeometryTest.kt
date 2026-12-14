@@ -6,6 +6,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import io.github.suqi8.coui.kmp.effect.oplusShadowGeometry
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -158,13 +159,24 @@ class ListPopupGeometryTest {
     }
 
     @Test
-    fun shadowFollowsTheLightSourceModel() {
-        val light = PopupShadowSpec.Light
-        // Penumbra 2000 * 180 / 9820 = 36.7dp, as a Compose blur radius 24.4dp.
-        assertEquals(24.44f, light.spotRadius.value, 0.05f)
-        assertEquals(48f / 255f * 0.19f, light.spotAlpha, 0.0001f)
-        assertEquals(90f, light.ambientRadius.value, 0.01f)
-        // A surface centred 400dp down: 180 * 600 / 9820 = 11dp.
-        assertEquals(11f, light.spotOffsetY(400.dp).value, 0.05f)
+    fun shadowFollowsSkiaShadowMetrics() {
+        // SHADOW_LV4 in light mode at density 1: 180 under a light 200 above, z 10000, r 2000.
+        val g = oplusShadowGeometry(
+            width = 200f,
+            height = 100f,
+            cornerRadius = 16f,
+            elevation = 180f,
+            lightY = -200f,
+            lightZ = 10000f,
+            lightRadius = 2000f,
+        )
+        // Ambient: outset min(180 / 2, 150), blurred over that times 1 + 180 / 128.
+        assertEquals(90f, g.ambientInset, 0.001f)
+        assertEquals(216.5625f, g.ambientBlur, 0.001f)
+        // Spot: zRatio 180 / 9820, penumbra 2000 zRatio, 3.67 down from the light 200 above.
+        assertEquals(73.32f, g.spotBlur, 0.01f)
+        assertEquals(3.666f - 36.66f, g.spotTop, 0.01f)
+        assertEquals(-1.833f - 36.66f, g.spotLeft, 0.01f)
+        assertEquals(-1.833f + 200f * 1.01833f + 36.66f, g.spotRight, 0.01f)
     }
 }
