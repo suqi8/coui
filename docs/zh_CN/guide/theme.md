@@ -127,6 +127,7 @@ fun App() {
 | paletteStyle | ThemePaletteStyle | 动态取色的调色板风格 | ThemePaletteStyle.TonalSpot |
 | isDark | Boolean? | 覆盖系统深色模式。`null` 时跟随系统 | null |
 | themeColor | COUIThemeColor? | 叠加到 `lightColors` / `darkColors` 上的主题色族（Monet 模式不生效） | null |
+| darkStyle | DarkStyle? | 暗色页面背景的明暗（ColorOS 增强 / 适中 / 柔和）。`null` 时在能读取系统设置的地方跟随系统，否则为 `Enhanced` | null |
 
 ::: tip Monet
 COUI 本身没有色阶映射：系统主题色只替换十个主题属性。因此 Monet 模式下主题相关槽按单色规则取值（`couiColorSecondary` =
@@ -185,6 +186,16 @@ val isDark = COUITheme.isDark
 | colorSchemeMode | ColorSchemeMode? | 当前配色模式（使用直接 `colors` 重载时为 null） |
 | isDynamicColor | Boolean | 当前模式是否为 Monet 动态取色模式 |
 | isDark | Boolean | 当前方案是否为暗色（COUI `isCOUIDarkTheme`，即 `Colors.isDark`） |
+| darkStyle | DarkStyle | 当前主题应用的暗色风格 |
+| systemDarkStyle | DarkStyle? | 系统的暗色风格（ColorOS），系统没有该设置时为 `null` |
+| fontFamily | FontFamily | COUI 文本样式使用的字体：ColorOS 上为系统 UI 可变字体，其他平台为默认字体 |
+
+### 暗色风格
+
+ColorOS 有三种暗色风格。暗色模式下它的页面背景资源是白色，由渲染器提亮为 CIE L* 0（`Enhanced`，增强）、
+8（`Medium`，适中）或 20（`Gentle`，柔和）的灰；卡片、文字和分割线都是叠在页面上的半透明白色，因此会跟着变化。
+`COUITheme` 以同样方式提亮 `background` 和 `backgroundWithCard`。`darkStyle = null` 时在 ColorOS 上跟随系统设置
+（实时生效，无需重启），其他系统使用 `Enhanced`。只有 `COUITheme.systemDarkStyle` 不为 null 时才提供"跟随系统"选项。
 
 `COUITheme` 同时提供 `LocalTextSelectionColors`：手柄用 `primary`（`coui_text_select_*_tint`），高亮用
 `textColorHighlight`（`android:textColorHighlight` = `?couiColorSecondary`）。

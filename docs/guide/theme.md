@@ -129,6 +129,7 @@ The `ThemeController` manages the current color scheme of the COUI theme.
 | paletteStyle | ThemePaletteStyle | Palette style for dynamic color generation | ThemePaletteStyle.TonalSpot |
 | isDark | Boolean? | Override system dark mode. `null` follows system | null |
 | themeColor | COUIThemeColor? | Theme color family applied over `lightColors` / `darkColors` (not in Monet modes) | null |
+| darkStyle | DarkStyle? | Dark page lightness (ColorOS 增强 / 适中 / 柔和). `null` follows the system where it can be read, else `Enhanced` | null |
 
 ::: tip Monet
 COUI itself has no tonal mapping: a system theme color only replaces the ten theme attributes. In Monet modes the
@@ -188,6 +189,17 @@ val isDark = COUITheme.isDark
 | colorSchemeMode | ColorSchemeMode? | Current color scheme mode (null if using direct `colors` overload) |
 | isDynamicColor | Boolean | Whether the current mode is a Monet dynamic color mode |
 | isDark | Boolean | Whether the current scheme is dark (COUI `isCOUIDarkTheme`, `Colors.isDark`) |
+| darkStyle | DarkStyle | The dark style the theme applies |
+| systemDarkStyle | DarkStyle? | The system dark style (ColorOS), `null` where the system has none |
+| fontFamily | FontFamily | The font the COUI text styles use: the system UI variable font on ColorOS, the platform default elsewhere |
+
+### Dark styles
+
+ColorOS has three dark mode styles. In dark mode its page backgrounds resolve to white and the renderer lifts them
+to a gray of CIE L* 0 (`Enhanced`, 增强), 8 (`Medium`, 适中) or 20 (`Gentle`, 柔和); cards, labels and dividers are
+translucent white over the page, so they follow. `COUITheme` lifts `background` and `backgroundWithCard` the same
+way. With `darkStyle = null` it follows the system setting on ColorOS (live, without a restart); elsewhere it uses
+`Enhanced`. Offer a "follow system" choice only when `COUITheme.systemDarkStyle` is not null.
 
 `COUITheme` also provides `LocalTextSelectionColors`: handles in `primary` (`coui_text_select_*_tint`) and the
 highlight `textColorHighlight` (`android:textColorHighlight` = `?couiColorSecondary`).

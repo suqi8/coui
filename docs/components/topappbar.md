@@ -289,7 +289,7 @@ TopAppBar(
 | expandedHeight             | Dp                              | Expanded bar height without a subtitle         | TopAppBarDefaults.ExpandedHeight | No       |
 | largeTitleFontSize         | TextUnit                        | Font size of the expanded large title          | TopAppBarDefaults.largeTitleFontSize() (32dp) | No       |
 | largeTitleBottomMargin     | Dp                              | Anchor the large title to the bar bottom by this margin instead of the top padding | Dp.Unspecified | No       |
-| fadeLargeTitleOnCollapse   | Boolean                         | Fade and shrink the large title away instead of morphing it into the collapsed title (COUI 17 settings home) | false | No       |
+| fadeLargeTitleOnCollapse   | Boolean                         | Scroll the whole bar away above a pinned `bottomContent`, fading and shrinking the large title, instead of collapsing into the small title (COUI 17 settings home with its search field) | false | No       |
 | glow                       | (@Composable BoxScope.() -> Unit)? | Backing layer drawn behind the bar, e.g. `TopAppBarGlow` with a transparent `color`; `null` for a solid bar | null | No       |
 | searchState                | TopAppBarSearchState?           | Links the bar to a search bar in `bottomContent`: as the search enters, the title fades away and the bottom content rises to the top (COUI 17 settings home) | null | No |
 | bottomContent              | @Composable () -> Unit          | Composable content displayed below the title bar area | {} | No |

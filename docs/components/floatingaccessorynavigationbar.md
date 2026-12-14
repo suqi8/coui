@@ -79,7 +79,7 @@ Like the capsule, the accessory draws the COUI 17 `TYPE_FRAMEWORK_BOTTOM_BAR` ba
 | endAccessoryVisible        | Boolean                   | Whether the end accessory is shown                             | true                                                | No       |
 | materialEffect             | Boolean                   | Whether the COUI 17 material and metaball merge are drawn      | `LocalCOUIMaterialEffectEnabled.current` | No       |
 | showDivider                | Boolean                   | Whether to draw a divider ring around the capsule              | false                                               | No       |
-| defaultWindowInsetsPadding | Boolean                   | Whether to keep the bar above the navigation and caption bars  | true                                                | No       |
+| defaultWindowInsetsPadding | Boolean                   | Whether to keep the bar 8dp above the navigation and caption bars (`FloatingNavigationBarDefaults.bottomInsets()`) | true                                                | No       |
 | color                      | Color                     | Capsule fill without a backdrop                                | FloatingNavigationBarDefaults.color()               | No       |
 | cornerRadius               | Dp                        | Capsule corner radius                                          | FloatingNavigationBarDefaults.CornerRadius          | No       |
 | horizontalOutSidePadding   | Dp                        | Side padding on compact screens                                | FloatingNavigationBarDefaults.HorizontalOutSidePadding | No    |

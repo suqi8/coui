@@ -122,6 +122,7 @@ Icon(
 | `FolderFill` | <img src="/icons/extended/FolderFill.svg" width="24" height="24" /> |
 | `Forward` | <img src="/icons/extended/Forward.svg" width="24" height="24" /> |
 | `GridView` | <img src="/icons/extended/GridView.svg" width="24" height="24" /> |
+| `GridViewFill` | <img src="/icons/extended/GridViewFill.svg" width="24" height="24" /> |
 | `Help` | <img src="/icons/extended/Help.svg" width="24" height="24" /> |
 | `Hide` | <img src="/icons/extended/Hide.svg" width="24" height="24" /> |
 | `Home` | <img src="/icons/extended/Home.svg" width="24" height="24" /> |
@@ -178,6 +179,7 @@ Icon(
 | `SelectAll` | <img src="/icons/extended/SelectAll.svg" width="24" height="24" /> |
 | `Send` | <img src="/icons/extended/Send.svg" width="24" height="24" /> |
 | `Settings` | <img src="/icons/extended/Settings.svg" width="24" height="24" /> |
+| `SettingsFill` | <img src="/icons/extended/SettingsFill.svg" width="24" height="24" /> |
 | `Share` | <img src="/icons/extended/Share.svg" width="24" height="24" /> |
 | `Show` | <img src="/icons/extended/Show.svg" width="24" height="24" /> |
 | `Sidebar` | <img src="/icons/extended/Sidebar.svg" width="24" height="24" /> |
@@ -217,6 +219,7 @@ Icon(
 | `Th8` | <img src="/icons/extended/Th8.svg" width="24" height="24" /> |
 | `Th9` | <img src="/icons/extended/Th9.svg" width="24" height="24" /> |
 | `Theme` | <img src="/icons/extended/Theme.svg" width="24" height="24" /> |
+| `ThemeFill` | <img src="/icons/extended/ThemeFill.svg" width="24" height="24" /> |
 | `Timer` | <img src="/icons/extended/Timer.svg" width="24" height="24" /> |
 | `TopDownloads` | <img src="/icons/extended/TopDownloads.svg" width="24" height="24" /> |
 | `Translate` | <img src="/icons/extended/Translate.svg" width="24" height="24" /> |

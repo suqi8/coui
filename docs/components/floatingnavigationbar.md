@@ -71,7 +71,7 @@ In a `FloatingNavigationBar`, sliding a finger across the capsule selects the it
 | expansionVisible           | Boolean                  | Whether `expansion` is shown beside the capsule | true                           | No       |
 | materialEffect             | Boolean                  | Draw the COUI 17 edge lighting, inner shadow, touch spotlight, hide blur, the metaball merge with `expansion` and, with a `LocalMaterialBackdrop` provider, the backdrop blur | `LocalCOUIMaterialEffectEnabled.current` | No       |
 | showDivider                | Boolean                  | Show a thin divider ring around the capsule (not part of COUI 17) | false        | No       |
-| defaultWindowInsetsPadding | Boolean                  | Keep the capsule above the navigation and caption bars | true                    | No       |
+| defaultWindowInsetsPadding | Boolean                  | Keep the capsule 8dp above the navigation and caption bars (`FloatingNavigationBarDefaults.bottomInsets()`) | true                    | No       |
 | color                      | Color                    | Capsule fill; replaced by the backdrop blur when a `LocalMaterialBackdrop` provider is present | FloatingNavigationBarDefaults.color() | No |
 | cornerRadius               | Dp                       | Corner radius of the capsule; the default rounds it fully into the COUI 17 soft capsule, a smaller radius is drawn at `default_g2_weight` 2.45 | FloatingNavigationBarDefaults.CornerRadius | No       |
 | horizontalAlignment        | Alignment.Horizontal     | Horizontal alignment of the capsule while no `expansion` is shown; with it, COUI's placement applies (compact: capsule at the start, expansion at the end; wide: the pair centred) | CenterHorizontally | No |
@@ -88,6 +88,7 @@ In a `FloatingNavigationBar`, sliding a finger across the capsule selects the it
 | onClick       | () -> Unit    | Callback when the item is clicked| -             | Yes      |
 | icon          | ImageVector   | Icon of the item                 | -             | Yes      |
 | label         | String        | Label of the item                | -             | Yes      |
+| selectedIcon  | ImageVector   | Icon shown while the item is selected (or a slide rests on it); ColorOS 17 pairs an outline icon with a filled one | icon | No |
 | modifier      | Modifier      | Modifier applied to the item     | Modifier      | No       |
 | enabled       | Boolean       | Whether the item is enabled      | true          | No       |
 | largeIcon     | Boolean       | Use the 40dp large icon that rises 14dp above the item (10dp above the capsule); taps on it select the item | false | No |
@@ -144,6 +145,20 @@ The FloatingNavigationBarDefaults object provides default values for FloatingNav
 | disabledColor   | Color | Icon and label color of disabled items    |
 
 `FloatingNavigationBar` has no `mode` parameter — its items always show an icon over a label.
+
+## Bottom Fade
+
+ColorOS 17 pages fade their content out under the floating bar: `FloatingNavigationBarScrim` draws the page
+background from transparent to 80% at the bottom of the screen (the file manager's bottom navigation gradient
+overlay). It only shows while the system navigation leaves a bottom inset, and its height follows the inset
+(`88dp + max(0, inset - 8dp) - 10dp`). Place it over the page content and under the bar:
+
+```kotlin
+Box(Modifier.fillMaxSize()) {
+    PageContent()
+    FloatingNavigationBarScrim(modifier = Modifier.align(Alignment.BottomCenter))
+}
+```
 
 ## Advanced Usage
 

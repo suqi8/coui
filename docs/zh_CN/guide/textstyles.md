@@ -36,6 +36,20 @@ COUI 17 全部字阶，使用官方名称（`couiTextXxx` → `xxx`）：
 | `caption` | 10sp | Normal | 1.2 | 14.06sp | couiTextCaption |
 | `tag` | 10sp | Medium | 1.2 | 14.06sp | couiTextTag |
 
+## 字体
+
+在 ColorOS（及其他 OPlus 系统）上，系统控件用 OPlus UI 可变字体、按各字重的精确 `wght` 绘制文字。
+Compose 自己的 `sans-serif` 路径在这些系统上会落到另一款中文字体，整体轻一档，600 的标题看起来像系统的 500。
+因此在这些系统上，所有 COUI 文本样式，以及库里自建 `TextStyle` 的组件，都会改用这款 UI 字体，每个字重对应一个 `wght` 实例，
+和系统控件逐档一致。它会跟随主题商店里选择的字体；如果所选字体是静态字体（不可变），则回退到 Compose 默认字体，粗体仍会合成。
+其他设备和平台保持各自的默认字体。
+
+自己设置样式的文字，请使用 `COUITheme.fontFamily`：
+
+```kotlin
+BasicText("标题", style = TextStyle(fontFamily = COUITheme.fontFamily, fontWeight = FontWeight.SemiBold))
+```
+
 ## 字号缩放封顶
 
 `COUIFontScale` 对应 `COUIChangeTextUtil`：`COUIFontScale.cappedFontSize(fontSize, level)` 返回按 `G1`（不封顶）..

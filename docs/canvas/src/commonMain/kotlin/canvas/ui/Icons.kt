@@ -48,6 +48,7 @@ import io.github.suqi8.coui.kmp.icon.extended.Folder
 import io.github.suqi8.coui.kmp.icon.extended.FolderFill
 import io.github.suqi8.coui.kmp.icon.extended.Forward
 import io.github.suqi8.coui.kmp.icon.extended.GridView
+import io.github.suqi8.coui.kmp.icon.extended.GridViewFill
 import io.github.suqi8.coui.kmp.icon.extended.Help
 import io.github.suqi8.coui.kmp.icon.extended.Hide
 import io.github.suqi8.coui.kmp.icon.extended.Home
@@ -104,6 +105,7 @@ import io.github.suqi8.coui.kmp.icon.extended.SearchDevice
 import io.github.suqi8.coui.kmp.icon.extended.SelectAll
 import io.github.suqi8.coui.kmp.icon.extended.Send
 import io.github.suqi8.coui.kmp.icon.extended.Settings
+import io.github.suqi8.coui.kmp.icon.extended.SettingsFill
 import io.github.suqi8.coui.kmp.icon.extended.Share
 import io.github.suqi8.coui.kmp.icon.extended.Show
 import io.github.suqi8.coui.kmp.icon.extended.Sidebar
@@ -112,6 +114,7 @@ import io.github.suqi8.coui.kmp.icon.extended.Stopwatch
 import io.github.suqi8.coui.kmp.icon.extended.Store
 import io.github.suqi8.coui.kmp.icon.extended.Tasks
 import io.github.suqi8.coui.kmp.icon.extended.Theme
+import io.github.suqi8.coui.kmp.icon.extended.ThemeFill
 import io.github.suqi8.coui.kmp.icon.extended.Timer
 import io.github.suqi8.coui.kmp.icon.extended.TopDownloads
 import io.github.suqi8.coui.kmp.icon.extended.Translate
@@ -176,6 +179,7 @@ fun iconFor(name: String?): ImageVector? = when (name) {
     "FolderFill" -> COUIIcons.FolderFill
     "Forward" -> COUIIcons.Forward
     "GridView" -> COUIIcons.GridView
+    "GridViewFill" -> COUIIcons.GridViewFill
     "Help" -> COUIIcons.Help
     "Hide" -> COUIIcons.Hide
     "Home" -> COUIIcons.Home
@@ -232,6 +236,7 @@ fun iconFor(name: String?): ImageVector? = when (name) {
     "SelectAll" -> COUIIcons.SelectAll
     "Send" -> COUIIcons.Send
     "Settings" -> COUIIcons.Settings
+    "SettingsFill" -> COUIIcons.SettingsFill
     "Share" -> COUIIcons.Share
     "Show" -> COUIIcons.Show
     "Sidebar" -> COUIIcons.Sidebar
@@ -240,6 +245,7 @@ fun iconFor(name: String?): ImageVector? = when (name) {
     "Store" -> COUIIcons.Store
     "Tasks" -> COUIIcons.Tasks
     "Theme" -> COUIIcons.Theme
+    "ThemeFill" -> COUIIcons.ThemeFill
     "Timer" -> COUIIcons.Timer
     "TopDownloads" -> COUIIcons.TopDownloads
     "Translate" -> COUIIcons.Translate

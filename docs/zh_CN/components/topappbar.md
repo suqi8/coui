@@ -285,7 +285,7 @@ TopAppBar(
 | expandedHeight             | Dp                              | 无副标题时的展开高度           | TopAppBarDefaults.ExpandedHeight | 否       |
 | largeTitleFontSize         | TextUnit                        | 展开态大标题字号               | TopAppBarDefaults.largeTitleFontSize() (32dp) | 否       |
 | largeTitleBottomMargin     | Dp                              | 指定后大标题按此边距贴展开态底部，而不是用顶部边距 | Dp.Unspecified | 否       |
-| fadeLargeTitleOnCollapse   | Boolean                         | 折叠时让大标题淡出缩小，而不是变形为折叠标题（COUI 17 设置首页） | false | 否       |
+| fadeLargeTitleOnCollapse   | Boolean                         | 整个标题栏随滚动推出、只把 `bottomContent` 钉在顶部，大标题淡出缩小，而不是收成小标题（COUI 17 带搜索框的设置首页） | false | 否       |
 | glow                       | (@Composable BoxScope.() -> Unit)? | 顶栏背后的衬底层，例如配合透明 `color` 使用的 `TopAppBarGlow`；`null` 为实色顶栏 | null | 否       |
 | searchState                | TopAppBarSearchState?           | 把顶栏与 `bottomContent` 中的搜索栏联动：进入搜索时标题淡出、底部内容升到顶部（COUI 17 设置首页） | null | 否       |
 | bottomContent              | @Composable () -> Unit          | 显示在标题栏下方的可组合内容 | {}                                | 否       |

@@ -71,7 +71,7 @@ Scaffold(
 | expansionVisible           | Boolean                   | 是否在胶囊旁显示 `expansion`       | true                                    | 否       |
 | materialEffect             | Boolean                   | 是否绘制 COUI 17 描边光、内阴影、触摸聚光、隐藏模糊、与 `expansion` 的融球效果，以及有 `LocalMaterialBackdrop` 时的背景模糊 | `LocalCOUIMaterialEffectEnabled.current` | 否       |
 | showDivider                | Boolean                   | 是否在胶囊周围绘制细分割线（非 COUI 17 样式） | false                   | 否       |
-| defaultWindowInsetsPadding | Boolean                   | 是否让胶囊避开导航栏与标题栏嵌入   | true                                    | 否       |
+| defaultWindowInsetsPadding | Boolean                   | 是否让胶囊位于导航栏与标题栏上方 8dp（`FloatingNavigationBarDefaults.bottomInsets()`） | true                                    | 否       |
 | color                      | Color                     | 胶囊填充色；有 `LocalMaterialBackdrop` 时由背景模糊取代 | FloatingNavigationBarDefaults.color() | 否 |
 | cornerRadius               | Dp                        | 胶囊圆角半径；默认值使其全圆，按 COUI 17 软胶囊绘制，更小的半径按 `default_g2_weight` 2.45 绘制 | FloatingNavigationBarDefaults.CornerRadius | 否       |
 | horizontalAlignment        | Alignment.Horizontal      | 未显示 `expansion` 时胶囊的水平对齐方式；显示时按 COUI 布局（窄屏胶囊靠起始边、扩展视图靠末端，宽屏两者整体居中） | CenterHorizontally | 否 |
@@ -88,6 +88,7 @@ Scaffold(
 | onClick  | () -> Unit  | 点击时的回调     | -      | 是       |
 | icon     | ImageVector | 图标             | -      | 是       |
 | label    | String      | 文本标签         | -      | 是       |
+| selectedIcon | ImageVector | 选中（或滑动停在其上）时显示的图标；ColorOS 17 用描边图标配填充的选中图标 | icon | 否 |
 | modifier | Modifier    | 应用于导航项的修饰符 | Modifier | 否       |
 | enabled  | Boolean     | 是否启用         | true     | 否       |
 | largeIcon | Boolean    | 使用 40dp 大图标，高出导航项 14dp（高出胶囊 10dp）；点按大图标即选中该项 | false | 否 |
@@ -144,6 +145,19 @@ FloatingNavigationBarDefaults 对象提供了 FloatingNavigationBar 和 Floating
 | disabledColor   | Color | 禁用项的图标与标签颜色 |
 
 `FloatingNavigationBar` 没有 `mode` 参数——其导航项始终显示图标加其下标签。
+
+## 底部渐隐
+
+ColorOS 17 的页面会让内容在悬浮底栏下方渐隐：`FloatingNavigationBarScrim` 在屏幕底部绘制从透明到 80% 的页面背景色
+（对应文件管理的底部导航渐变覆盖层）。它只在系统导航留有底部 inset 时显示，高度随 inset 变化
+（`88dp + max(0, inset - 8dp) - 10dp`）。放在页面内容之上、底栏之下：
+
+```kotlin
+Box(Modifier.fillMaxSize()) {
+    PageContent()
+    FloatingNavigationBarScrim(modifier = Modifier.align(Alignment.BottomCenter))
+}
+```
 
 ## 进阶用法
 

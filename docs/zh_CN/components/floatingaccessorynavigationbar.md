@@ -79,7 +79,7 @@ FloatingNavigationBarAccessory(
 | endAccessoryVisible        | Boolean                   | 是否显示末尾侧附件                       | true                                                | 否       |
 | materialEffect             | Boolean                   | 是否绘制 COUI 17 材质与融球连接          | `LocalCOUIMaterialEffectEnabled.current` | 否       |
 | showDivider                | Boolean                   | 是否在胶囊外绘制分割线环                 | false                                               | 否       |
-| defaultWindowInsetsPadding | Boolean                   | 是否让导航栏避开导航栏与标题栏 insets    | true                                                | 否       |
+| defaultWindowInsetsPadding | Boolean                   | 是否让导航栏位于导航栏与标题栏上方 8dp（`FloatingNavigationBarDefaults.bottomInsets()`） | true                                                | 否       |
 | color                      | Color                     | 无背景模糊时的胶囊填充色                 | FloatingNavigationBarDefaults.color()               | 否       |
 | cornerRadius               | Dp                        | 胶囊圆角                                 | FloatingNavigationBarDefaults.CornerRadius          | 否       |
 | horizontalOutSidePadding   | Dp                        | 小屏上的两侧内边距                       | FloatingNavigationBarDefaults.HorizontalOutSidePadding | 否    |

@@ -37,6 +37,23 @@ The full COUI 17 scale under its official names (`couiTextXxx` → `xxx`):
 | `caption` | 10sp | Normal | 1.2 | 14.06sp | couiTextCaption |
 | `tag` | 10sp | Medium | 1.2 | 14.06sp | couiTextTag |
 
+## Font
+
+On ColorOS (and the other OPlus systems) the system views draw text with the OPlus UI variable
+font at the exact `wght` of each weight. Compose's own `sans-serif` path lands on a different
+Chinese font there and renders a step lighter, so a 600 title looked like a system 500. On those
+systems every COUI text style, and the library components that build their own `TextStyle`, use
+that UI font with one `wght` instance per weight, which matches the system views weight for
+weight. It follows the font picked in the theme store; a static (non-variable) font there falls
+back to the Compose default so bold weights are still synthesized. Every other device and
+platform keeps its own default font.
+
+For text you style yourself, use `COUITheme.fontFamily`:
+
+```kotlin
+BasicText("Title", style = TextStyle(fontFamily = COUITheme.fontFamily, fontWeight = FontWeight.SemiBold))
+```
+
 ## Font Scale Caps
 
 `COUIFontScale` mirrors `COUIChangeTextUtil`: `COUIFontScale.cappedFontSize(fontSize, level)` returns the `sp` size
