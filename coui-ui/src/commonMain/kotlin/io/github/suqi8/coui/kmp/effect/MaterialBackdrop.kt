@@ -6,6 +6,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -35,6 +36,58 @@ data class MaterialBackdropSpec(
 )
 
 /**
+ * The colour this spec gives over a backdrop of the single colour [base]: a blur leaves a flat
+ * colour unchanged, so only the two layers apply, each mixed in by its alpha with Android
+ * `BlendModeColorFilter` semantics. Components use it when the material is on but no backdrop is
+ * provided: on a plain page the COUI 17 material looks exactly like this.
+ */
+internal fun MaterialBackdropSpec.flatten(base: Color): Color {
+    val opaque = base.copy(alpha = 1f)
+    return applyLayer(applyLayer(opaque, layer1, mode1), layer2, mode2)
+}
+
+private fun applyLayer(dst: Color, src: Color, mode: BlendMode): Color {
+    val a = src.alpha
+    if (a <= 0f) return dst
+    val d = floatArrayOf(dst.red, dst.green, dst.blue)
+    val s = floatArrayOf(src.red, src.green, src.blue)
+    val blended = when (mode) {
+        BlendMode.ColorDodge -> FloatArray(3) { i ->
+            when {
+                d[i] <= 0f -> 0f
+                s[i] >= 1f -> 1f
+                else -> (d[i] / (1f - s[i])).coerceAtMost(1f)
+            }
+        }
+        BlendMode.Overlay -> FloatArray(3) { i -> if (d[i] <= 0.5f) 2f * d[i] * s[i] else 1f - 2f * (1f - d[i]) * (1f - s[i]) }
+        BlendMode.Luminosity -> setLuminosity(d, luminosity(s))
+        BlendMode.Color -> setLuminosity(s, luminosity(d))
+        else -> s
+    }
+    return Color(
+        red = d[0] + (blended[0] - d[0]) * a,
+        green = d[1] + (blended[1] - d[1]) * a,
+        blue = d[2] + (blended[2] - d[2]) * a,
+    )
+}
+
+private fun luminosity(c: FloatArray): Float = 0.3f * c[0] + 0.59f * c[1] + 0.11f * c[2]
+
+/** The W3C compositing SetLum with ClipColor. */
+private fun setLuminosity(c: FloatArray, lum: Float): FloatArray {
+    val delta = lum - luminosity(c)
+    val r = FloatArray(3) { c[it] + delta }
+    val l = luminosity(r)
+    val n = minOf(r[0], r[1], r[2])
+    val x = maxOf(r[0], r[1], r[2])
+    for (i in 0..2) {
+        if (n < 0f) r[i] = l + (r[i] - l) * l / (l - n)
+        if (x > 1f) r[i] = l + (r[i] - l) * (1f - l) / (x - l)
+    }
+    return r
+}
+
+/**
  * Draws a [MaterialBackdropSpec] behind a component, the COUI 17 view backdrop blur
  * (`OplusViewBackgroundRenderEffect`). coui-ui has no backdrop capture of its own, so an app that
  * records its content (for example with coui-blur `layerBackdrop` + `couiViewBlur`) provides one
@@ -54,6 +107,20 @@ fun interface MaterialBackdropProvider {
      * @param shape The outline the backdrop is clipped to, the component's own shape.
      */
     fun materialBackdrop(spec: MaterialBackdropSpec, shape: Shape): Modifier
+
+    /**
+     * Like [materialBackdrop], for a spec that animates (a chip cross-fading between its unselected
+     * and selected materials): [spec] is read while drawing, so the backdrop follows it frame by
+     * frame without recomposing the component or rebuilding the modifier. The default reads it in
+     * composition and delegates to [materialBackdrop]; a provider that can read it at draw time
+     * should override this.
+     *
+     * @param spec Returns the current blur radius and colour layers.
+     * @param shape The outline the backdrop is clipped to, the component's own shape.
+     */
+    fun animatedMaterialBackdrop(spec: () -> MaterialBackdropSpec, shape: Shape): Modifier = Modifier.composed {
+        materialBackdrop(spec(), shape)
+    }
 }
 
 /**

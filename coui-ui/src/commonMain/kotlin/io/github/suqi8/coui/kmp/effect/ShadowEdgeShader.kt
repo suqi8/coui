@@ -226,7 +226,8 @@ internal object ShadowEdgeShader {
             if (u_framework > 1.5) {
                 // blendShadowColor: mix(c, c + fadeColor, fadeAlpha) with the alpha damped by the
                 // content gray (u_shadowGain), i.e. fadeColor * fadeAlpha added (BlendMode.Plus).
-                return vec4(uFadeColor * fadeAlpha * u_shadowGain, 1.0);
+                // Alpha 0: the addition must not make a translucent layer opaque.
+                return vec4(uFadeColor * fadeAlpha * u_shadowGain, 0.0);
             }
 
             vec4 fadeColor = vec4(uFadeColor, fadeAlpha);
@@ -291,7 +292,8 @@ internal object ShadowEdgeShader {
                 // content before the inner shadow: under the line the shadow keeps (1 - lineAlpha)
                 // of its weight, and the edgeImprove term 2 * L * lineAlpha * edgeImprove is added.
                 // color holds only the shadow term here (BlendMode.Plus).
-                return vec4(color.rgb * (1.0 - lineAlpha) + 2.0 * uRectLineColor * lineAlpha * u_edgeLift, 1.0);
+                // Alpha 0: the addition must not make a translucent layer opaque.
+                return vec4(color.rgb * (1.0 - lineAlpha) + 2.0 * uRectLineColor * lineAlpha * u_edgeLift, 0.0);
             }
             if (u_framework > 0.5) {
                 // blendEdge: mix(c, 2 * (c + edgeImprove) * L, lineAlpha) for a line colour over
@@ -401,7 +403,7 @@ internal object ShadowEdgeShader {
         lineAngle: Float,
         density: Float,
     ): FloatArray {
-        val unit = max(1f, density) * 0.34f
+        val unit = if (spec.pixelUnits) 1f else max(1f, density) * 0.34f
         val unitWidth = max(1f, width) / unit
         val unitHeight = max(1f, height) / unit
         val sizeWidth = max(spec.rectLineSize[0], 1f)
@@ -416,10 +418,10 @@ internal object ShadowEdgeShader {
         out[0] = spec.rectLineColor[0]
         out[1] = spec.rectLineColor[1]
         out[2] = spec.rectLineColor[2]
-        out[3] = max(spec.rectLineNear[0] * widthScale, 2f)
-        out[4] = max(spec.rectLineNear[1] * widthScale, 2f)
-        out[5] = max(spec.rectLineFar[0] * widthScale, 2f)
-        out[6] = max(spec.rectLineFar[1] * widthScale, 2f)
+        out[3] = max(spec.rectLineNear[0] * widthScale, spec.minLineWidth)
+        out[4] = max(spec.rectLineNear[1] * widthScale, spec.minLineWidth)
+        out[5] = max(spec.rectLineFar[0] * widthScale, spec.minLineWidth)
+        out[6] = max(spec.rectLineFar[1] * widthScale, spec.minLineWidth)
         out[7] = spec.rectLineAlpha[0] * lineAlpha
         out[8] = spec.rectLineAlpha[1] * lineAlpha
         rectLineFadeForSize(
@@ -464,7 +466,7 @@ internal object ShadowEdgeShader {
         fadeAlphaOutScale: Float,
         density: Float,
     ): FloatArray {
-        val unit = max(1f, density) * 0.34f
+        val unit = if (spec.pixelUnits) 1f else max(1f, density) * 0.34f
         val unitWidth = max(1f, width) / unit
         val unitHeight = max(1f, height) / unit
 
@@ -485,6 +487,12 @@ internal object ShadowEdgeShader {
         out[13] = spec.fadeOut * fadeWidthScale * unit
         out[14] = spec.fadeOutPara1
         out[15] = spec.fadeOutPara2
+        // libhwui drops a fade narrower than half a design unit (OplusMaterialEffect::Material).
+        if (spec.fadeIn * fadeWidthScale < 0.5f) {
+            out[3] = 0f
+            out[4] = 0f
+        }
+        if (spec.fadeOut * fadeWidthScale < 0.5f) out[5] = 0f
         return out
     }
 
@@ -531,6 +539,13 @@ internal class GradientStrokeSpec(
     val rectLineFade: FloatArray,
     val rectLinePara1: Float,
     val rectLinePara2: Float,
+    /** The narrowest band, in pixels: 2 in the Java mapper, none in libhwui's. */
+    val minLineWidth: Float = 2f,
+    /**
+     * Whether [rectLineSize] is in pixels, as in libhwui's native table (it measures the node in
+     * pixels), rather than the Java mapper's 0.34dp design units.
+     */
+    val pixelUnits: Boolean = false,
 )
 
 /** `InnerShadowStyleSpec`: the inner-shadow preset, in 0.34dp design units. */
@@ -546,6 +561,8 @@ internal class InnerShadowSpec(
     val fadeOut: Float,
     val fadeOutPara1: Float,
     val fadeOutPara2: Float,
+    /** Whether the sizes, widths and offsets are in pixels (libhwui's native table). */
+    val pixelUnits: Boolean = false,
 )
 
 /**
@@ -597,6 +614,12 @@ internal val FrameworkShadowBlendMode = BlendMode.Plus
  * and very dark content gets the `edgeImprove` lift `(1 - clamp(lum * 1.2))^4 * 0.1`.
  */
 internal fun splitFrameworkStroke(shadowPass: RuntimeShader, edgePass: RuntimeShader, contentLuminance: Float) {
+    configureFrameworkShadowPass(shadowPass, contentLuminance)
+    edgePass.setFloatUniform("u_shadow", 0f)
+    edgePass.setFloatUniform("u_framework", 1f)
+}
+
+private fun configureFrameworkShadowPass(shadowPass: RuntimeShader, contentLuminance: Float) {
     val lum = contentLuminance.coerceIn(0.01f, 1f)
     val shadowGray = ((lum - 0.6f) * 1.6f).coerceIn(0f, 1f)
     val edgeGray = (lum * 1.2f).coerceIn(0f, 1f)
@@ -604,8 +627,6 @@ internal fun splitFrameworkStroke(shadowPass: RuntimeShader, edgePass: RuntimeSh
     shadowPass.setFloatUniform("u_framework", 2f)
     shadowPass.setFloatUniform("u_shadowGain", (1f - shadowGray) * (1f - shadowGray))
     shadowPass.setFloatUniform("u_edgeLift", edgeImprove)
-    edgePass.setFloatUniform("u_shadow", 0f)
-    edgePass.setFloatUniform("u_framework", 1f)
 }
 
 /**
@@ -625,20 +646,72 @@ internal fun frameworkContentLuminance(fill: Color, page: Color): Float {
 internal object ShadowEdgePresets {
 
     /**
-     * `GradientStrokeStylePresets.EDGE_STYLE_LIGHT_2` / `EDGE_STYLE_DARK_2`: the capsule edge of the
-     * libhwui framework strokes (`strokeType` 1). Measured on ColorOS 17 against the file manager
-     * bottom bar: style 2 reproduces its 3px white rim, style 0 (the AGSL drawable capsule) one
-     * pixel wider.
+     * The edge style libhwui gives a framework stroke of `strokeType` 1 (every
+     * `TYPE_FRAMEWORK_CAPSULE_*`): `OplusMaterialEffect::Material` indexes its native style table by
+     * `strokeType - 1` (libhwui.so 0x157990, record 0). It differs from the Java
+     * `EDGE_STYLE_*_0` the AGSL drawable uses (near 2 / 8, fade 0.2 / 0.35), and the native mapping
+     * does not widen the bands to 2px.
      */
-    val WideCapsuleEdge = GradientStrokeSpec(
-        rectLineSize = floatArrayOf(600f, 200f),
+    val FrameworkCapsuleEdge = GradientStrokeSpec(
+        rectLineSize = floatArrayOf(400f, 100f),
         rectLineColor = floatArrayOf(1f, 1f, 1f),
         rectLineNear = floatArrayOf(2f, 8f),
-        rectLineFar = floatArrayOf(2f, 2f),
-        rectLineAlpha = floatArrayOf(0.7f, 0.6f),
-        rectLineFade = floatArrayOf(0.18f, 0.35f, 0.25f, 0.25f),
+        rectLineFar = floatArrayOf(2f, 3f),
+        rectLineAlpha = floatArrayOf(0.7f, 1f),
+        rectLineFade = floatArrayOf(0.2f, 0.35f, 0.15f, 0.35f),
         rectLinePara1 = 4f,
         rectLinePara2 = 0.8f,
+        minLineWidth = 0f,
+        pixelUnits = true,
+    )
+
+    /** The native edge style of `strokeType` 2 (`TYPE_FRAMEWORK_CIRCLE_*`), record 1 of the table. */
+    val FrameworkCircleEdge = GradientStrokeSpec(
+        rectLineSize = floatArrayOf(160f, 160f),
+        rectLineColor = floatArrayOf(1f, 1f, 1f),
+        rectLineNear = floatArrayOf(2f, 6f),
+        rectLineFar = floatArrayOf(2f, 4f),
+        rectLineAlpha = floatArrayOf(0.7f, 1f),
+        rectLineFade = floatArrayOf(0.06f, 0.4f, 0.01f, 0.28f),
+        rectLinePara1 = 3f,
+        rectLinePara2 = 0.8f,
+        minLineWidth = 0f,
+        pixelUnits = true,
+    )
+
+    /**
+     * The inner-shadow style libhwui gives `strokeType` 1, record 0 of its native shadow table
+     * (libhwui.so 0x15799c): the Java `SHADOW_STYLE_*_0` at half the alpha (0.5).
+     */
+    val FrameworkCapsuleShadow = InnerShadowSpec(
+        fadeSize = floatArrayOf(400f, 100f),
+        fadeColor = floatArrayOf(1f, 1f, 1f),
+        fadeAlpha = floatArrayOf(0.5f, 0f, 0f),
+        fadeOffset = floatArrayOf(0f, 20f),
+        fadeScale = floatArrayOf(1.3f, 1.15f),
+        fadeIn = 120f,
+        fadeInPara1 = 4f,
+        fadeInPara2 = 0.9f,
+        fadeOut = 20f,
+        fadeOutPara1 = 4f,
+        fadeOutPara2 = 0.7f,
+        pixelUnits = true,
+    )
+
+    /** The native inner-shadow style of `strokeType` 2, record 1 (equal to the Java style 1). */
+    val FrameworkCircleShadow = InnerShadowSpec(
+        fadeSize = floatArrayOf(160f, 160f),
+        fadeColor = floatArrayOf(1f, 1f, 1f),
+        fadeAlpha = floatArrayOf(0.4f, 0f, 0f),
+        fadeOffset = floatArrayOf(0f, 20f),
+        fadeScale = floatArrayOf(1.4f, 1.35f),
+        fadeIn = 140f,
+        fadeInPara1 = 4f,
+        fadeInPara2 = 0.9f,
+        fadeOut = 20f,
+        fadeOutPara1 = 4f,
+        fadeOutPara2 = 0.7f,
+        pixelUnits = true,
     )
 
     /** `GradientStrokeStylePresets.EDGE_STYLE_LIGHT_0` / `EDGE_STYLE_DARK_0`. */

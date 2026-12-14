@@ -39,20 +39,25 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -60,11 +65,13 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.suqi8.coui.kmp.effect.CausticShadowSpec
@@ -82,6 +89,7 @@ import io.github.suqi8.coui.kmp.effect.causticColor3
 import io.github.suqi8.coui.kmp.effect.causticLuminance
 import io.github.suqi8.coui.kmp.effect.causticShadow
 import io.github.suqi8.coui.kmp.effect.couiPressScale
+import io.github.suqi8.coui.kmp.effect.flatten
 import io.github.suqi8.coui.kmp.effect.frameworkContentLuminance
 import io.github.suqi8.coui.kmp.effect.splitFrameworkStroke
 import io.github.suqi8.coui.kmp.shader.RuntimeShader
@@ -115,10 +123,11 @@ import kotlinx.coroutines.launch
  * chip draws:
  * - **Backdrop**: `COUIMaterialEffect.setViewBlurEffect` between the unselected and the selected
  *   `COUIMaterialBlurEffect` presets of [materialType] (see [ChipTabDefaults.backdropSpec]). The
- *   backdrop replaces the fill, so it is drawn only when a [LocalMaterialBackdrop] provider is
- *   present; coui-ui has no backdrop capture of its own. Without a provider the chip keeps the
- *   fill `COUIChipTabDrawable.drawDualLayerBackground` paints whenever the blur is off, which is
- *   COUI's own non-blur look.
+ *   backdrop replaces the fill and blurs what a [LocalMaterialBackdrop] provider records; coui-ui
+ *   has no backdrop capture of its own. Without a provider the chip assumes the page behind it is
+ *   the plain [io.github.suqi8.coui.kmp.theme.Colors.background] and paints the material flattened
+ *   over it, which is what ColorOS 17 shows there (the notes app's folder chips: 31 / 57 over a
+ *   black page in dark mode). A chip on a card or a picture needs a provider to match.
  * - **Edge light + inner shadow**: the `TYPE_NO_EFFECT_BASE_1` -> `TYPE_FRAMEWORK_CAPSULE_2`
  *   stroke effect, interpolated by the selection (an unselected chip has none).
  * - **Touch spotlight**: `COUISpotLightEffect.TYPE_CHIP_TAB`, which replaces the press and hover
@@ -736,7 +745,16 @@ private fun ChipTabSurface(
     // The stroke and spotlight effects need runtime shaders, as COUIShadowEdgeDrawable and
     // COUISpotLightEffectDrawable do; without them the chip behaves as with the material off.
     // The selected fill is what the framework stroke blends into.
-    val strokeContentLuminance = frameworkContentLuminance(colors.selectedContainerColor, COUITheme.colorScheme.backgroundWithCard)
+    // With the material on and no backdrop to blur (a plain page), the chip is the material
+    // flattened over the page colour, as ColorOS 17 draws it there (the notes app's folder chips),
+    // not the fill of a device without the material.
+    val flatMaterialBase = COUITheme.colorScheme.background
+    val flatMaterial = materialEffect && LocalMaterialBackdrop.current == null
+    val strokeContentLuminance = if (flatMaterial) {
+        frameworkContentLuminance(ChipTabDefaults.backdropSpec(isDark, materialType, 1f).flatten(flatMaterialBase), flatMaterialBase)
+    } else {
+        frameworkContentLuminance(colors.selectedContainerColor, COUITheme.colorScheme.backgroundWithCard)
+    }
     val shaders = remember(materialEffect) {
         if (materialEffect && isRuntimeShaderSupported()) {
             ChipTabShaders(
@@ -750,13 +768,17 @@ private fun ChipTabSurface(
     }
 
     // COUIChipTab.applyMaterialEffect: the backdrop replaces the fill. It can only be drawn when the
-    // app provides a backdrop; the selection fraction is read here, so a selection animation
-    // recomposes the chip only while a provider is present.
+    // app provides a backdrop. The selection fraction is read while drawing: a new backdrop modifier
+    // every frame left the chip without its backdrop until the cross-fade settled.
     val backdropProvider = if (materialEffect) LocalMaterialBackdrop.current else null
     val backdropModifier = if (backdropProvider != null) {
-        val spec = ChipTabDefaults.backdropSpec(isDark, materialType, checkedLayer.value)
         val backdropShape = remember(cornerRadius) { SquircleShape(cornerRadius, ChipTabCornerWeight) }
-        remember(backdropProvider, spec, backdropShape) { backdropProvider.materialBackdrop(spec, backdropShape) }
+        remember(backdropProvider, backdropShape, isDark, materialType) {
+            backdropProvider.animatedMaterialBackdrop(
+                spec = { ChipTabDefaults.backdropSpec(isDark, materialType, checkedLayer.value) },
+                shape = backdropShape,
+            )
+        }
     } else {
         null
     }
@@ -883,7 +905,9 @@ private fun ChipTabSurface(
                         }
 
                         // drawDualLayerBackground: without the blur the drawable paints the fill.
-                        if (!blurred) {
+                        if (!blurred && flatMaterial) {
+                            drawRect(ChipTabDefaults.backdropSpec(isDark, materialType, checked).flatten(flatMaterialBase))
+                        } else if (!blurred) {
                             if (checked > 0f) drawRect(colors.selectedContainerColor.scaleAlpha(checked))
                             if (checked < 1f) drawRect(colors.containerColor.scaleAlpha(1f - checked))
                             if (checked > 0f) drawRect(colors.selectedHighlightColor.scaleAlpha(checked))
@@ -914,7 +938,7 @@ private fun ChipTabSurface(
                                 pass.setFloatUniform(
                                     "u_shadowArray",
                                     ShadowEdgeShader.shadowArray(
-                                        spec = ShadowEdgePresets.CapsuleShadow,
+                                        spec = ShadowEdgePresets.FrameworkCapsuleShadow,
                                         width = size.width,
                                         height = size.height,
                                         fadeWidthScale = strokeParams.shadowFadeScale * checked,
@@ -927,7 +951,7 @@ private fun ChipTabSurface(
                                 pass.setFloatUniform(
                                     "u_edgeArray",
                                     ShadowEdgeShader.edgeArray(
-                                        spec = ShadowEdgePresets.WideCapsuleEdge,
+                                        spec = ShadowEdgePresets.FrameworkCapsuleEdge,
                                         width = size.width,
                                         height = size.height,
                                         lineWidth = (strokeParams.edgeWidth * checked).dp.toPx(),
@@ -993,9 +1017,13 @@ private fun ChipTabSurface(
  * y -200dp (-240dp in values-night) with radius 2000dp. As for the popups, the renderer splits it
  * into an ambient layer (blur `e / 2`, alpha `c * 0.039 / (1 + e / 128)`) and a spot layer (offset
  * `e * (y - lightY) / (lightZ - e)`, penumbra `lightR * e / (lightZ - e)` drawn as a blur of a
- * third less, alpha `c * 0.19`). The caustic shadow COUI 17 swaps in on material devices is not
- * reproduced.
+ * third less, alpha `c * 0.19`). The material chip adds the caustic light (see [causticShadow]).
+ *
+ * The shadow is drawn only outside the chip, as the renderer leaves a translucent view's content
+ * untouched: drawn under it, the shadow showed through the half-faded surface and turned the chip
+ * almost black while the selection cross-faded.
  */
+@Composable
 private fun Modifier.chipTabShadow(
     shape: Shape,
     isDark: Boolean,
@@ -1004,30 +1032,32 @@ private fun Modifier.chipTabShadow(
 ): Modifier {
     val colorAlpha = if (isDark) CHIP_TAB_SHADOW_COLOR_ALPHA_DARK else CHIP_TAB_SHADOW_COLOR_ALPHA_LIGHT
     val lightY = if (isDark) ChipTabShadowLightYDark else ChipTabShadowLightYLight
-    return this
-        .dropShadow(shape) {
-            val elevation = ChipTabShadowElevation.toPx() * checkedLayer().coerceIn(0f, 1f)
-            if (elevation <= 0f) {
-                radius = 0f
-                color = Color.Transparent
-                return@dropShadow
-            }
-            radius = elevation / 2f
-            color = Color.Black.copy(alpha = colorAlpha * CHIP_TAB_AMBIENT_SHADOW_ALPHA / (1f + elevation / density / 128f))
+    val shadowContext = LocalGraphicsContext.current.shadowContext
+    return this.drawBehind {
+        val elevation = ChipTabShadowElevation.toPx() * checkedLayer().coerceIn(0f, 1f)
+        if (elevation <= 0f) return@drawBehind
+        val outline = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawBehind)) }
+        val ambient = Shadow(
+            radius = (elevation / 2f).toDp(),
+            color = Color.Black,
+            alpha = colorAlpha * CHIP_TAB_AMBIENT_SHADOW_ALPHA / (1f + elevation / density / 128f),
+        )
+        val lightZ = ChipTabShadowLightZ.toPx()
+        val spot = if (elevation < lightZ) {
+            Shadow(
+                radius = (ChipTabShadowLightRadius.toPx() * (elevation / (lightZ - elevation)) / CHIP_TAB_PENUMBRA_PER_BLUR_RADIUS).toDp(),
+                color = Color.Black,
+                offset = DpOffset(0.dp, (elevation * (centerY() - lightY.toPx()) / (lightZ - elevation)).toDp()),
+                alpha = colorAlpha * CHIP_TAB_SPOT_SHADOW_ALPHA,
+            )
+        } else {
+            null
         }
-        .dropShadow(shape) {
-            val elevation = ChipTabShadowElevation.toPx() * checkedLayer().coerceIn(0f, 1f)
-            val lightZ = ChipTabShadowLightZ.toPx()
-            if (elevation <= 0f || elevation >= lightZ) {
-                radius = 0f
-                offset = Offset.Zero
-                color = Color.Transparent
-                return@dropShadow
-            }
-            radius = ChipTabShadowLightRadius.toPx() * (elevation / (lightZ - elevation)) / CHIP_TAB_PENUMBRA_PER_BLUR_RADIUS
-            offset = Offset(0f, elevation * (centerY() - lightY.toPx()) / (lightZ - elevation))
-            color = Color.Black.copy(alpha = colorAlpha * CHIP_TAB_SPOT_SHADOW_ALPHA)
+        clipPath(outline, clipOp = ClipOp.Difference) {
+            with(shadowContext.createDropShadowPainter(shape, ambient)) { draw(size) }
+            if (spot != null) with(shadowContext.createDropShadowPainter(shape, spot)) { draw(size) }
         }
+    }
 }
 
 /** The three runtime shaders of a material chip tab. */

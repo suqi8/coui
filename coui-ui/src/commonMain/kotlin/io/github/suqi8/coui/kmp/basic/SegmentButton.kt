@@ -553,7 +553,7 @@ private fun Density.configureStroke(
     shader.setFloatUniform(
         "u_shadowArray",
         ShadowEdgeShader.shadowArray(
-            spec = ShadowEdgePresets.CapsuleShadow,
+            spec = if (framework) ShadowEdgePresets.FrameworkCapsuleShadow else ShadowEdgePresets.CapsuleShadow,
             width = size.width,
             height = size.height,
             fadeWidthScale = params.shadowFadeScale,
@@ -566,7 +566,7 @@ private fun Density.configureStroke(
     shader.setFloatUniform(
         "u_edgeArray",
         ShadowEdgeShader.edgeArray(
-            spec = if (framework) ShadowEdgePresets.WideCapsuleEdge else ShadowEdgePresets.CapsuleEdge,
+            spec = if (framework) ShadowEdgePresets.FrameworkCapsuleEdge else ShadowEdgePresets.CapsuleEdge,
             width = size.width,
             height = size.height,
             lineWidth = params.edgeWidth.dp.toPx(),

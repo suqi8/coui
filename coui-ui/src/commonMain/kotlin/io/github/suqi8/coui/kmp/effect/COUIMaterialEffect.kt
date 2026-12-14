@@ -343,9 +343,9 @@ object COUIMaterialEffect {
 
     /**
      * Feeds [ShadowEdgeShader] a stroke effect of [params] on a [width] x [height] pixel shape:
-     * shadow style 0 for a capsule and style 1 for a circle; edge style 1 for a circle, and for a
-     * capsule edge style 2 when the libhwui framework stroke draws it ([framework], measured
-     * against the ColorOS 17 file manager bar) or style 0 for the AGSL drawable.
+     * style 0 for a capsule and style 1 for a circle. A [framework] stroke takes libhwui's native
+     * styles ([ShadowEdgePresets.FrameworkCapsuleEdge] and its siblings, indexed by `strokeType`),
+     * the AGSL drawable the Java presets.
      */
     private fun Density.configureShadowEdge(
         shader: RuntimeShader,
@@ -365,7 +365,12 @@ object COUIMaterialEffect {
         shader.setFloatUniform(
             "u_shadowArray",
             ShadowEdgeShader.shadowArray(
-                spec = if (isCapsule) ShadowEdgePresets.CapsuleShadow else ShadowEdgePresets.CircleShadow,
+                spec = when {
+                    framework && isCapsule -> ShadowEdgePresets.FrameworkCapsuleShadow
+                    framework -> ShadowEdgePresets.FrameworkCircleShadow
+                    isCapsule -> ShadowEdgePresets.CapsuleShadow
+                    else -> ShadowEdgePresets.CircleShadow
+                },
                 width = width,
                 height = height,
                 fadeWidthScale = params.shadowFadeScale,
@@ -379,9 +384,10 @@ object COUIMaterialEffect {
             "u_edgeArray",
             ShadowEdgeShader.edgeArray(
                 spec = when {
-                    !isCapsule -> ShadowEdgePresets.CircleEdge
-                    framework -> ShadowEdgePresets.WideCapsuleEdge
-                    else -> ShadowEdgePresets.CapsuleEdge
+                    framework && isCapsule -> ShadowEdgePresets.FrameworkCapsuleEdge
+                    framework -> ShadowEdgePresets.FrameworkCircleEdge
+                    isCapsule -> ShadowEdgePresets.CapsuleEdge
+                    else -> ShadowEdgePresets.CircleEdge
                 },
                 width = width,
                 height = height,

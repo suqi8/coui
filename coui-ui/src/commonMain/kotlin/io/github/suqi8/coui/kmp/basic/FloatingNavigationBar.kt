@@ -1231,7 +1231,7 @@ internal fun Density.configureFloatingNavigationBarEdge(
     shader.setFloatUniform(
         "u_shadowArray",
         ShadowEdgeShader.shadowArray(
-            spec = ShadowEdgePresets.CapsuleShadow,
+            spec = ShadowEdgePresets.FrameworkCapsuleShadow,
             width = width,
             height = height,
             fadeWidthScale = params.shadowFadeScale,
@@ -1244,7 +1244,7 @@ internal fun Density.configureFloatingNavigationBarEdge(
     shader.setFloatUniform(
         "u_edgeArray",
         ShadowEdgeShader.edgeArray(
-            spec = ShadowEdgePresets.WideCapsuleEdge,
+            spec = ShadowEdgePresets.FrameworkCapsuleEdge,
             width = width,
             height = height,
             lineWidth = params.edgeWidth.dp.toPx(),

@@ -450,6 +450,41 @@ fun Modifier.couiViewBlur(
 }
 
 /**
+ * [couiViewBlur] for a style that animates: [style] is read inside the backdrop's effect block,
+ * which [drawBackdrop] observes, so a style that reads animation state follows it frame by frame
+ * without recomposition or a new modifier (a new modifier every frame left the backdrop
+ * undrawn until the animation settled).
+ *
+ * @param backdrop The recorded content to blur.
+ * @param style Returns the current blur radius and colour layers.
+ * @param shape The outline the blur is clipped to.
+ * @param enabled Whether the blur is drawn.
+ */
+fun Modifier.couiViewBlur(
+    backdrop: Backdrop,
+    style: () -> ViewBlurStyle,
+    shape: Shape,
+    enabled: Boolean = true,
+): Modifier = this.drawBackdrop(
+    backdrop = backdrop,
+    shape = { shape },
+    effects = {
+        val current = style()
+        val radius = couiViewBlurRadius(current.blurRadiusPx)
+        if (radius > 0f) blur(radius)
+        blendColors(
+            BlurColors(
+                blendColors = listOf(
+                    BlendColorEntry(current.layer1, current.mode1.toBlurBlendMode()),
+                    BlendColorEntry(current.layer2, current.mode2.toBlurBlendMode()),
+                ),
+            ),
+        )
+    },
+    enabled = enabled,
+)
+
+/**
  * `COUIMaterialBlurEffect.isNoEffect`: a zero radius and two layers whose ARGB value is 0, for which
  * COUI clears the background render effect instead of applying it.
  */

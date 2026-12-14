@@ -356,7 +356,7 @@ private fun Modifier.fabMaterialStroke(isDark: Boolean, enabled: Boolean, conten
             pass.setFloatUniform(
                 "u_shadowArray",
                 ShadowEdgeShader.shadowArray(
-                    spec = ShadowEdgePresets.CircleShadow,
+                    spec = ShadowEdgePresets.FrameworkCircleShadow,
                     width = size.width,
                     height = size.height,
                     fadeWidthScale = params.shadowFadeScale,
@@ -369,7 +369,7 @@ private fun Modifier.fabMaterialStroke(isDark: Boolean, enabled: Boolean, conten
             pass.setFloatUniform(
                 "u_edgeArray",
                 ShadowEdgeShader.edgeArray(
-                    spec = ShadowEdgePresets.CircleEdge,
+                    spec = ShadowEdgePresets.FrameworkCircleEdge,
                     width = size.width,
                     height = size.height,
                     lineWidth = params.edgeWidth.dp.toPx(),
