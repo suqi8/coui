@@ -31,12 +31,18 @@ Theme — the controller is immutable, so rebuild it when an app setting changes
 ```kotlin
 @Composable
 fun App(settings: AppSettings) { // your own state holder, e.g. a class of mutableStateOf fields
-    val controller = remember(settings.colorMode) {
-        ThemeController(settings.colorMode) // ColorSchemeMode.System, Light, Dark, MonetSystem, MonetLight, MonetDark
+    val controller = remember(settings.colorMode, settings.darkStyle) {
+        // ColorSchemeMode.System, Light, Dark, MonetSystem, MonetLight, MonetDark.
+        // darkStyle: null follows the ColorOS dark style (增强 / 适中 / 柔和) where the system has one.
+        ThemeController(settings.colorMode, darkStyle = settings.darkStyle)
     }
     COUITheme(controller = controller) { AppNavigation() }
 }
 ```
+
+Dark style (ColorOS 增强 / 适中 / 柔和 lift the dark page background to L* 0 / 8 / 20; cards and labels are translucent white, so they follow). `darkStyle = null` follows the system where it can read it, otherwise `DarkStyle.Enhanced`. A settings row offers "follow system" only when `COUITheme.systemDarkStyle != null`, then `DarkStyle.Enhanced / Medium / Gentle`. Store the choice as `DarkStyle?`, not as a label.
+
+Font: on ColorOS the COUI text styles draw with the system UI variable font (Compose would otherwise render a weight step lighter than the system views). Text you style yourself with a raw `TextStyle` should take `fontFamily = COUITheme.fontFamily`; COUI text styles already carry it.
 
 A "dark mode" switch on some page writes `settings.colorMode`; it does not hold its own state.
 
@@ -131,13 +137,13 @@ fun DisplaySettingsPage(
 }
 ```
 
-Measurements: a card is inset 16dp from the page edges and 16dp from the next card — **add them yourself** with `Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)` on every `Card`, as above. The card corner (24dp in COUI 17), row heights, row insets and dividers are library defaults: do not re-add those.
+Measurements: a card is inset 16dp from the page edges and 16dp from the next card — **add them yourself** with `Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)` on every `Card`, as above. With a `PreferenceCategory` between two cards this gives the measured ColorOS 17 rhythm: 24dp from the card above to the category text (the card's 16dp + the category's own 8dp top padding) and 8dp from the category text to the card below — do not add spacers around a category, and never drop the card's bottom padding (the category then sits 8dp under the card). The card corner (24dp in COUI 17), row heights, row insets and dividers are library defaults: do not re-add those.
 
 Category titles: pages with several topics put a `PreferenceCategory` above each card. A top-level page (like the ColorOS Settings home) may leave its cards without titles.
 
 Top bars: collapsing large title on narrow windows, small pinned bar on wide windows (`wide = isWideWindow()` — a helper in `CouiPage.kt`: at least 840dp wide, or 600dp wide in landscape). Pushed pages pass `onBack` to show the back button.
 
-Home / top-level page (ColorOS Settings home): `topBarStyle = CouiTopBarStyle.SettingsHome` (116dp bar, 40sp title, 24dp side and 18dp bottom margins; collapses into the pinned small title) with a search bar below the title. Tapping the search bar searches in place like the settings home (core rule 8 is the short form): `topBarBottomContent = { TopAppBarSearchBar(query, onQueryChange, expanded = searching, onExpandedChange = { searching = it; if (!it) query = "" }, cancelText = stringResource(Res.string.cancel), label = …) }` and `topBarSearchState = rememberTopAppBarSearchState(active = searching)` on `CouiPageScaffold` (not `CouiPage`: the page and its results need their own lists). The title fades away and the search bar rises to the top with its cancel button; put the page list under `Modifier.topAppBarSearchContent(state)` with a hoisted `LazyListState`, and the results list under `if (state.isResultsVisible)` with `Modifier.topAppBarSearchResults(state)`. The search bar leaves the search on system back. Do not navigate to a separate search page, and do not swap the top bar for a second search row.
+Home / top-level page (ColorOS Settings home): `topBarStyle = CouiTopBarStyle.SettingsHome` (116dp bar, 40sp title, 24dp side and 18dp bottom margins) with a search bar below the title: on collapse the whole bar scrolls away and only the search bar stays pinned (`fadeLargeTitleOnCollapse = true`). Pages without a search bar keep the default collapse into the pinned small title. Tapping the search bar searches in place like the settings home (core rule 8 is the short form): `topBarBottomContent = { TopAppBarSearchBar(query, onQueryChange, expanded = searching, onExpandedChange = { searching = it; if (!it) query = "" }, cancelText = stringResource(Res.string.cancel), label = …) }` and `topBarSearchState = rememberTopAppBarSearchState(active = searching)` on `CouiPageScaffold` (not `CouiPage`: the page and its results need their own lists). The title fades away and the search bar rises to the top with its cancel button; put the page list under `Modifier.topAppBarSearchContent(state)` with a hoisted `LazyListState`, and the results list under `if (state.isResultsVisible)` with `Modifier.topAppBarSearchResults(state)`. The search bar leaves the search on system back. Do not navigate to a separate search page, and do not swap the top bar for a second search row.
 
 Icons in rows go in `startAction` (`Modifier.size(24.dp)`, tinted `colorScheme.primary` for entry rows) — no extra padding, the row already spaces it.
 
@@ -145,7 +151,7 @@ Icons in rows go in `startAction` (`Modifier.size(24.dp)`, tinted `colorScheme.p
 
 - `CardListGroup { item { … } }` gives each row its card position (head / middle / tail), the rounded outer corners and the COUI dividers. **Do not add `HorizontalDivider`s** between preference rows and do not set `cardListPosition` yourself inside a group.
 - Long dynamic lists that cannot live in one `CardListGroup` (a `LazyColumn` of 500 rows): emit rows as separate lazy items and pass `cardListPosition = cardListPositionOf(index, count)`.
-- Value on the right of a row: `endActions = { Text(value, style = COUITheme.textStyles.bodyM, color = COUITheme.colorScheme.labelTertiary) }`.
+- Value on the right of a row (COUI `assignment`, `TextAppearance.COUI.List.Assignment.End`): `endActions = { Text(value, style = COUITheme.textStyles.bodyS, color = COUITheme.colorScheme.labelSecondary) }` — 13sp, `couiColorSecondNeutral`. A row whose value picks from a list is an `OverlayDropdownPreference`, which draws that value itself.
 - Choosing a row:
 
   | Purpose | Row |

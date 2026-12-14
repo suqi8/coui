@@ -9,8 +9,10 @@
 - **Hand-made dividers.** `CardListGroup` draws COUI dividers (starting at the title, hidden next to a selected row). `HorizontalDivider` between rows draws a second, wrong one.
 - **Cards touching the screen edge.** `Card` has no outer margin. Every card needs `Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)`.
 - **Shadows clipped.** `Card` clips (squircle surface). A shadowed child inside a card loses its shadow; put shadowed previews (cards with `shadow`, FABs, floating bars) on the page background.
+- **No fade under the floating bar.** ColorOS 17 pages dim their content towards the floating bar and the gesture area. Put `FloatingNavigationBarScrim(Modifier.align(Alignment.BottomCenter))` over the page content (inside the box that the bar's material records), below the bar.
 - **Bottom bar covering the last rows.** Lists under a bottom bar / floating navigation bar need the bar height in their bottom content padding.
-- **Settings home title.** With the 116dp settings-home bar, keep the default title morph so the small title stays pinned in the bar when collapsed; `fadeLargeTitleOnCollapse = true` leaves the bar empty.
+- **Squeezed category titles.** A `Card` without `padding(bottom = 16.dp)` leaves the next `PreferenceCategory` 8dp under it instead of the measured 24dp (16dp card gap + 8dp category padding). Do not compensate with spacers; give every card its bottom padding.
+- **Collapsing title: search or no search.** Measured on ColorOS 17: a large-title bar with a search field below it (settings home) scrolls away entirely on collapse and only the search field stays pinned below the status bar, so pass `fadeLargeTitleOnCollapse = true` with the search `bottomContent`. A bar without a search field (clock) keeps the default morph: the large title shrinks into the small title pinned in the toolbar row.
 
 ## Overlays and blur
 
@@ -29,6 +31,9 @@
 - **A dark mode switch that changes nothing.** `ThemeController` is immutable; keep the colour mode in app-level state and rebuild the controller with `remember(mode)`.
 - **Display text as state.** A `Set<String>` of selected labels breaks when the language changes. Store indices / ids.
 - **Search taps with the keyboard open.** The first tap on a result can be eaten by focus clearing; hide the keyboard (`LocalFocusManager.clearFocus()`) when the result list starts scrolling.
+
+- **Text a step too light on ColorOS.** A raw `TextStyle(fontSize = …)` without `fontFamily = COUITheme.fontFamily` renders through Compose's own font path, which lands on a lighter Chinese font than the system views. COUI text styles already carry the family.
+- **Hard-coded dark backgrounds.** A page painted `Color.Black` (or `#000` via a custom scheme) ignores the ColorOS dark style; use `COUITheme.colorScheme.backgroundWithCard`, which the theme lifts to the chosen style.
 
 ## Code style (ktlint + Compose rules)
 
