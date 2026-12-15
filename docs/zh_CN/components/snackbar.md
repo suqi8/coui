@@ -145,7 +145,7 @@ fun Snackbar(
 - **操作按钮**：操作文字带水平 12.dp、垂直 4.dp 的内边距作为胶囊按压区（COUI `text_ripple_bg_padding_*`），与消息间隔 16.dp，末端边距 4.dp。
 - **宽度**：Snackbar 铺满可用宽度，上限为 `maxWidth`；图标与消息在起始端，操作按钮（及关闭图标）在末端。COUI `coui_snack_bar_item` 虽是 `wrap_content` 的 `RelativeLayout`，但操作按钮贴父布局末端（alignParentEnd），会把整条撑满可用宽度。`maxWidth` 默认取当前窗口 COUI 响应式栅格（小边距）的 6 列宽度：紧凑窗口（宽度小于 600.dp）只有 4 列，因此铺满窗口减去两侧 16.dp；中等窗口（8 列、边距 24.dp、间距 8.dp）与展开窗口（12 列、边距 40.dp、间距 12.dp）上居中显示为 6 列宽。
 
-容器色为 `backgroundTop`（浅色 `#FFFFFF` / 深色 `#333333`），操作文字为 `primaryTextOnPopup`（`#0080FF` / `#5C9DFF`）。阴影以柔和投影近似 COUI `ShadowUtils` 3 级阴影，深色模式更浓（COUI 阴影 alpha 由 40/255 升至 120/255）。
+容器色为 `backgroundTop`（浅色 `#FFFFFF` / 深色 `#333333`），操作文字为 `primaryTextOnPopup`（`#0080FF` / `#5C9DFF`）。阴影按 libhwui 的画法还原 COUI `ShadowUtils` 3B 级阴影（OPlus 覆盖光源下的 Skia 环境光与聚光两层），深色模式更浓（COUI 阴影 alpha 由 40/255 升至 120/255）。宿主为阴影预留了空间：列表向下延伸出阴影的范围、顶部按同样距离留白，Snackbar 出现与消失的淡入淡出也在放大了同样距离的图层里进行，阴影不会被裁掉。
 
 ### SnackbarColors 与 SnackbarDefaults
 

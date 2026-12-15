@@ -93,7 +93,8 @@ Put a `ToolbarTextButton` in `actions` for a text menu item (60–104dp wide, 14
 
 ### With Subtitle
 
-Both bars can show a subtitle below the title. On the collapsible `TopAppBar` the subtitle
+Both bars can show a subtitle below the title. On the `SmallTopAppBar` it is 13dp
+(`coui_toolbar_subtitle_text_size`) and both lines are centred together in the 52dp toolbar. On the collapsible `TopAppBar` the subtitle
 fades out while the bar collapses by default; set `hideSubtitleOnCollapse = false` to keep
 it visible and slide it into the collapsed bar below the title, where the collapsed title shrinks
 from 24dp to 18dp:
@@ -135,7 +136,7 @@ TopAppBar(
 
 ### Searching In Place
 
-A search the user types into under the title searches in place, linked with the bar like the COUI 17 settings home: tapping the capsule turns it into the edit state with a cancel button, the large title shrinks to 80%, fades and moves up, the toolbar scrolls away and the search bar rises to just below the status bar (`HomepageImpl.animToEdit`, a response 0.35 spring without bounce). Put a `TopAppBarSearchBar` in `bottomContent` (it brings its own 52dp row and page padding, so leave `TopAppBarSearchSlot` out) and pass the same `TopAppBarSearchState` to the bar. Fade the page out with `Modifier.topAppBarSearchContent` and bring the results in with `Modifier.topAppBarSearchResults`, in a list of their own: they fade in while moving up 108dp. Cancel and system back leave the search and clear the query. Keep `TopAppBarSearchSlot` for a capsule that only opens something else.
+A search the user types into under the title searches in place, linked with the bar like the COUI 17 settings home: tapping the capsule turns it into the edit state with a cancel button, the large title shrinks to 80%, fades and moves up, the toolbar scrolls away and the search bar rises to just below the status bar (`HomepageImpl.animToEdit`, a response 0.35 spring without bounce). Put a `TopAppBarSearchBar` in `bottomContent` (it brings its own 52dp row and page padding, so leave `TopAppBarSearchSlot` out) and pass the same `TopAppBarSearchState` to the bar. Fade the page out with `Modifier.topAppBarSearchContent` and bring the results in with `Modifier.topAppBarSearchResults`, in a list of their own: they fade in while moving up 108dp. Cancel and system back leave the search and clear the query. Like the settings home (`COUISearchBar.setNoShadowInNormalState`), the search capsule has no shadow while it rests in the page: the shadow fades in over the last fifth of the search transition, and follows the collapse once the bar has scrolled more than halfway. Keep `TopAppBarSearchSlot` for a capsule that only opens something else.
 
 ```kotlin
 var searching by rememberSaveable { mutableStateOf(false) }

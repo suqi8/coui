@@ -93,7 +93,7 @@ SmallTopAppBar(
 
 ### 带副标题
 
-两种顶部栏都可以在标题下方显示副标题。可折叠的 `TopAppBar` 中副标题默认随折叠渐隐；设置 `hideSubtitleOnCollapse = false` 可让其保持可见并滑入折叠栏标题下方，此时折叠标题由 24dp 缩为 18dp：
+两种顶部栏都可以在标题下方显示副标题。`SmallTopAppBar` 的副标题为 13dp（`coui_toolbar_subtitle_text_size`），两行一起在 52dp 的工具栏里居中。可折叠的 `TopAppBar` 中副标题默认随折叠渐隐；设置 `hideSubtitleOnCollapse = false` 可让其保持可见并滑入折叠栏标题下方，此时折叠标题由 24dp 缩为 18dp：
 
 ```kotlin
 TopAppBar(
@@ -132,7 +132,7 @@ TopAppBar(
 
 ### 原地搜索
 
-标题下方可输入的搜索都原地进行，并像 COUI 17 设置首页一样与顶栏联动：点击胶囊后它进入编辑态并出现取消按钮，大标题缩小到 80%、淡出并上移，工具栏向上滚走，搜索栏升到状态栏正下方（`HomepageImpl.animToEdit`，response 0.35、无回弹的弹簧）。在 `bottomContent` 里放 `TopAppBarSearchBar`（它自带 52dp 的行和页边距，所以不要再套 `TopAppBarSearchSlot`），并把同一个 `TopAppBarSearchState` 传给顶栏。用 `Modifier.topAppBarSearchContent` 淡出页面，用 `Modifier.topAppBarSearchResults` 让结果在独立的列表里进入：结果一边淡入一边上移 108dp。取消和系统返回都会退出搜索并清空查询。`TopAppBarSearchSlot` 只用于点击后跳转别处的胶囊。
+标题下方可输入的搜索都原地进行，并像 COUI 17 设置首页一样与顶栏联动：点击胶囊后它进入编辑态并出现取消按钮，大标题缩小到 80%、淡出并上移，工具栏向上滚走，搜索栏升到状态栏正下方（`HomepageImpl.animToEdit`，response 0.35、无回弹的弹簧）。在 `bottomContent` 里放 `TopAppBarSearchBar`（它自带 52dp 的行和页边距，所以不要再套 `TopAppBarSearchSlot`），并把同一个 `TopAppBarSearchState` 传给顶栏。用 `Modifier.topAppBarSearchContent` 淡出页面，用 `Modifier.topAppBarSearchResults` 让结果在独立的列表里进入：结果一边淡入一边上移 108dp。取消和系统返回都会退出搜索并清空查询。与设置首页一致（`COUISearchBar.setNoShadowInNormalState`），搜索胶囊停在页面里时没有投影：投影在搜索动画的最后 20% 渐入，顶栏上滑超过一半后则随折叠比例出现。`TopAppBarSearchSlot` 只用于点击后跳转别处的胶囊。
 
 ```kotlin
 var searching by rememberSaveable { mutableStateOf(false) }

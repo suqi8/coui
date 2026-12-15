@@ -77,6 +77,8 @@ Most pop-ups exist twice:
 
 - `COUITheme(controller = ThemeController(ColorSchemeMode.…, keyColor = …, darkStyle = …))` (`DarkStyle.Enhanced / Medium / Gentle`, `null` follows the system; `COUITheme.systemDarkStyle` is non-null only where there is a system style to follow); font for hand-built `TextStyle`s: `COUITheme.fontFamily`; colours `COUITheme.colorScheme` (official COUI slot names: `primary`, `labelPrimary`, `labelSecondary`, `labelTertiary`, `backgroundWithCard`, `cardBackground`, `divider`, `container4`, …; check `theme/Colors.kt`), text `COUITheme.textStyles` (`headlineXS`, `bodyL`, `bodyM`, `bodyS`, `buttonM`, …).
 - Material switch: `LocalCOUIMaterialEffectEnabled` (turn off for a flat, opaque look).
+- Chips (`Chip`, `SuggestionChip`, `IconChip`, `ChipGroup`'s expand button) take the `ChipTab` material through `materialEffect`, which follows that switch: an extension of COUIChip, which has none. Pass `materialEffect = false` for the plain COUIChip look. Put chip rows on the page (or under a `LocalMaterialBackdrop`), as for chip tabs.
+- A `TopAppBarSearchBar` linked through `searchState` has no shadow while it rests in the page, like the ColorOS Settings home; do not add one.
 - Smooth corners: `LocalSquircleEnabled`, `Modifier.squircleBackground` / `squircleBorder` / `squircleClip` (coui-squircle).
 - Haptics: `rememberCouiHaptic()` with `CouiHapticEffect` (`Switch`, `Strength`, `ScrollEdge`, `SteppingShort`, `EdgeShort`, …).
 - Keyboard focus ring: `Modifier.couiFocusStroke`.

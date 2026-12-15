@@ -83,6 +83,25 @@ IconChip(onClick = { /* ... */ }) {
 }
 ```
 
+## Material
+
+With `materialEffect` on (it follows `LocalCOUIMaterialEffectEnabled`, on by default), chips take the COUI 17 [ChipTab](./chiptab) material. This is an extension: COUIChip itself has no material, but chips sit next to chip tabs and match them with it on.
+
+- Unselected, the chip is the unselected chip tab glass: the backdrop blur under a `LocalMaterialBackdrop` provider, otherwise the material flattened over `COUITheme.colorScheme.background`.
+- Selected, the chip keeps its accent fill and gains the edge light of a material floating action button, the chip tab's caustic shadow and a caustic light in its own hue (`convertCausticShadowColor`), all fading in with the selection.
+- The touch spotlight replaces the press and hover tints. Without runtime shaders only the glass and the shadow remain.
+
+Pass `materialEffect = false` for the plain COUIChip look:
+
+```kotlin
+Chip(
+    selected = selected,
+    onClick = { selected = !selected },
+    label = "Recommended",
+    materialEffect = false,
+)
+```
+
 ## Chip Groups
 
 Use [ChipGroup](./chipgroup) to wrap chips into rows 8dp apart, with COUI single / required selection and the collapsable mode.
@@ -114,6 +133,7 @@ Chip(
 | modifier          | Modifier                   | Modifier applied to the chip               | Modifier                  | No       |
 | enabled           | Boolean                    | Whether the chip is enabled                | true                      | No       |
 | showRedDot        | Boolean                    | Whether to draw the hint red dot           | false                     | No       |
+| materialEffect    | Boolean                    | Whether the chip tab material is drawn     | `LocalCOUIMaterialEffectEnabled.current` | No |
 | icon              | (@Composable () -> Unit)?  | Optional leading icon                      | null                      | No       |
 | onClose           | (() -> Unit)?              | Shows the close icon and handles its tap   | null                      | No       |
 | count             | String?                    | Count drawn after the label                | null                      | No       |
@@ -137,6 +157,7 @@ Same parameters as `Chip` without `selected`; the defaults are `cornerRadius = C
 | onClick           | () -> Unit                | Callback when clicked          | -                         | Yes      |
 | modifier          | Modifier                  | Modifier applied to the chip   | Modifier                  | No       |
 | enabled           | Boolean                   | Whether the chip is enabled    | true                      | No       |
+| materialEffect    | Boolean                   | Whether the chip tab material is drawn | `LocalCOUIMaterialEffectEnabled.current` | No |
 | colors            | ChipColors                | Color configuration            | ChipDefaults.chipColors() | No       |
 | interactionSource | MutableInteractionSource? | Interaction source of the chip | null                      | No       |
 | icon              | @Composable () -> Unit    | The 16dp icon                  | -                         | Yes      |

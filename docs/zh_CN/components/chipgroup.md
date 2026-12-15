@@ -85,6 +85,7 @@ ChipGroup(
 | state                | ChipGroupState         | 选中与折叠状态           | rememberChipGroupState()            | 否   |
 | singleLine           | Boolean                | 是否保持单行             | false                               | 否   |
 | collapsable          | Boolean                | 是否可折叠               | false                               | 否   |
+| materialEffect       | Boolean                | 展开 / 收起按钮是否绘制 [Chip 材质](./chip#材质) | `LocalCOUIMaterialEffectEnabled.current` | 否 |
 | collapsedMaxRows     | Int                    | 折叠时显示的行数         | ChipGroupDefaults.CollapsedMaxRows  | 否   |
 | horizontalSpacing    | Dp                     | 同一行 Chip 之间的间距   | ChipGroupDefaults.HorizontalSpacing | 否   |
 | verticalSpacing      | Dp                     | 行与行之间的间距         | ChipGroupDefaults.VerticalSpacing   | 否   |
