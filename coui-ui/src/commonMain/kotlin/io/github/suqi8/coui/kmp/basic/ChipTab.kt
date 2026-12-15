@@ -48,8 +48,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.changedToUp
@@ -92,15 +92,15 @@ import io.github.suqi8.coui.kmp.squircle.squircleClip
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.theme.LocalContentColor
 import io.github.suqi8.coui.kmp.utils.graphicsLayerWithOverflow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 
 /**
  * A [ChipTab] component with COUI style: one chip of a ColorOS 17 chip tab bar
@@ -1147,7 +1147,6 @@ private const val CHIP_TAB_SPOT_END_RADIUS = 600f
 private const val CHIP_TAB_SPOT_LIGHT_HEIGHT = 200f
 private const val CHIP_TAB_SPOT_AMBIENT = 0.1f
 private const val CHIP_TAB_SPOT_DIFFUSE = 0.5f
-
 
 // COUIMaterialBlurEffect TYPE_CONTENT_CHIP_TAB*.
 private val ChipTabBlurLight = MaterialBackdropSpec(40f, Color(0x144E4E4E), BlendMode.ColorDodge, Color(0x14606060), BlendMode.Luminosity)

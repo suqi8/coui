@@ -25,19 +25,19 @@ internal actual fun platformDarkBackgroundLightness(): Float? {
                 lightness = resolver.readDarkBackgroundLightness()
             }
         }
-        runCatching { resolver.registerContentObserver(Settings.System.getUriFor(DarkBackgroundMaxLKey), false, observer) }
+        runCatching { resolver.registerContentObserver(Settings.System.getUriFor(DARK_BACKGROUND_MAX_L_KEY), false, observer) }
         onDispose { resolver.unregisterContentObserver(observer) }
     }
     return lightness
 }
 
 /** The ColorOS dark style background lightness for system apps; `null` on other systems. */
-private fun ContentResolver.readDarkBackgroundLightness(): Float? = runCatching { Settings.System.getString(this, DarkBackgroundMaxLKey) }
+private fun ContentResolver.readDarkBackgroundLightness(): Float? = runCatching { Settings.System.getString(this, DARK_BACKGROUND_MAX_L_KEY) }
     .getOrNull()
     ?.toFloatOrNull()
-    ?.coerceIn(0f, MaxDarkBackgroundLightness)
+    ?.coerceIn(0f, MAX_DARK_BACKGROUND_LIGHTNESS)
 
-private const val DarkBackgroundMaxLKey = "DarkMode_BackgroundMaxL_System"
+private const val DARK_BACKGROUND_MAX_L_KEY = "DarkMode_BackgroundMaxL_System"
 
 /** A dark page never goes past mid gray, whatever the setting holds. */
-private const val MaxDarkBackgroundLightness = 50f
+private const val MAX_DARK_BACKGROUND_LIGHTNESS = 50f

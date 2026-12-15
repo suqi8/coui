@@ -88,12 +88,12 @@ import io.github.suqi8.coui.kmp.utils.COUILayoutGrid
 import io.github.suqi8.coui.kmp.utils.layerOverflow
 import io.github.suqi8.coui.kmp.utils.layerOverflowInner
 import io.github.suqi8.coui.kmp.utils.layerOverflowOuter
-import kotlin.math.abs
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.math.abs
 
 /**
  * Possible durations of the [Snackbar].
@@ -773,8 +773,7 @@ private val SnackbarVerticalActionBottomMargin = 9.dp
 private val SnackbarItemVerticalMargin = 4.dp
 
 /** How far a snack bar's [OplusShadowLevel.Level3B] shadow reaches above and below the bar. */
-internal fun snackbarShadowReach(density: Density): OplusShadowReach =
-    OplusShadowLevel.Level3B.verticalReach(density, casterHeight = 120.dp)
+internal fun snackbarShadowReach(density: Density): OplusShadowReach = OplusShadowLevel.Level3B.verticalReach(density, casterHeight = 120.dp)
 
 /** Lays the node out [extra] taller than its constraints allow, reaching past its bottom edge. */
 private fun Modifier.extendBottom(extra: Dp): Modifier = layout { measurable, constraints ->

@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
+import io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled
 import io.github.suqi8.coui.kmp.effect.OplusShadowLevel
 import io.github.suqi8.coui.kmp.utils.layerOverflowInner
 import io.github.suqi8.coui.kmp.utils.layerOverflowOuter
@@ -74,8 +75,8 @@ import kotlinx.coroutines.launch
  * @param singleLine Whether the chips stay on one row (`COUIChipGroup.setSingleLine`).
  * @param collapsable Whether the group may collapse to [collapsedMaxRows] rows
  *   (`COUIChipGroup.setIsCollapsable`).
- * @param materialEffect Whether the expand / collapse button takes the chip material, see
- *   [ChipDefaults.MaterialEffect]; the chips of [content] take their own.
+ * @param materialEffect Whether the expand / collapse button draws the chip material (see [Chip]);
+ *   the chips of [content] take their own.
  * @param collapsedMaxRows The number of rows shown while collapsed
  *   (`COUIChipGroup.setCollapsedMaxRows`, 3 by default).
  * @param horizontalSpacing The spacing between two chips of a row.
@@ -92,7 +93,7 @@ fun ChipGroup(
     state: ChipGroupState = rememberChipGroupState(),
     singleLine: Boolean = false,
     collapsable: Boolean = false,
-    materialEffect: Boolean = ChipDefaults.MaterialEffect,
+    materialEffect: Boolean = LocalCOUIMaterialEffectEnabled.current,
     collapsedMaxRows: Int = ChipGroupDefaults.CollapsedMaxRows,
     horizontalSpacing: Dp = ChipGroupDefaults.HorizontalSpacing,
     verticalSpacing: Dp = ChipGroupDefaults.VerticalSpacing,

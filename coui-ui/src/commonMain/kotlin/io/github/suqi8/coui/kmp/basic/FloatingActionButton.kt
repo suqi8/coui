@@ -92,11 +92,11 @@ import io.github.suqi8.coui.kmp.theme.LocalContentColor
 import io.github.suqi8.coui.kmp.utils.CouiHapticEffect
 import io.github.suqi8.coui.kmp.utils.graphicsLayerWithOverflow
 import io.github.suqi8.coui.kmp.utils.rememberCouiHaptic
-import kotlin.math.min
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.min
 
 /**
  * A [FloatingActionButton] component with COUI style, after the main button of COUI 17
@@ -233,7 +233,9 @@ fun FloatingActionButton(
     // own colour, both drawn as libhwui renders a view shadow (light over the button's centre).
     val shadowModifier = when {
         shadowElevation <= 0.dp -> Modifier
+
         materialActive -> Modifier.oplusShadow(OplusShadowLevel.CausticFab, shape, FloatingActionButtonDefaults.CausticCornerRadius, isDark)
+
         else -> Modifier.oplusShadow(
             level = OplusShadowLevel.FloatButton,
             shape = shape,
@@ -447,11 +449,10 @@ private val FabStrokeDisabledDark = StrokeEffectParams(0.12f, 2.5f, 0f, 0.09f, 0
 /** Contains default values used by [FloatingActionButton]. */
 object FloatingActionButtonDefaults {
     /** The caustic light alpha, coui_caustic_shadow_color_alpha_caustic_fab (153). */
-    internal const val CausticAlpha = 153f / 255f
+    internal val CausticAlpha = 153f / 255f
 
     /** The caustic shape's corner radius: the button's capsule (clamped to half its height). */
     internal val CausticCornerRadius = 1000.dp
-
 
     /** The default minimum width of the [FloatingActionButton] (COUI coui_floating_button_size). */
     val MinWidth = 56.dp

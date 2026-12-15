@@ -107,17 +107,12 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import io.github.suqi8.coui.kmp.effect.OplusShadowLevel
 import io.github.suqi8.coui.kmp.effect.oplusShadow
-import io.github.suqi8.coui.kmp.utils.graphicsLayerWithOverflow
 import io.github.suqi8.coui.kmp.squircle.SquircleShape
 import io.github.suqi8.coui.kmp.squircle.addSquircleRect
 import io.github.suqi8.coui.kmp.squircle.isSquircleEnabled
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.theme.LocalContentColor
-import kotlin.jvm.JvmInline
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.roundToInt
-import kotlin.time.Duration.Companion.milliseconds
+import io.github.suqi8.coui.kmp.utils.graphicsLayerWithOverflow
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
@@ -125,6 +120,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
+import kotlin.jvm.JvmInline
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * The preferred position of a tooltip relative to its anchor. [Start] / [End] resolve to [Left] /
@@ -992,7 +992,6 @@ private class TooltipBubbleShape(
         return result
     }
 }
-
 
 /**
  * A [TooltipStyle.Default] tooltip with a text body (`COUIDefaultBubbleStyleImpl`).

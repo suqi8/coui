@@ -85,9 +85,9 @@ import io.github.suqi8.coui.kmp.squircle.squircleSurface
 import io.github.suqi8.coui.kmp.theme.COUIRoundCorner
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.theme.PlatformDefaultFontFamily
+import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.min
-import kotlinx.coroutines.launch
 
 /**
  * The COUI 17 floating edit toolbar (`COUIBottomFloatingEditToolbar`): the bar of edit actions a

@@ -120,13 +120,13 @@ import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.theme.PlatformDefaultFontFamily
 import io.github.suqi8.coui.kmp.utils.graphicsLayerWithOverflow
 import io.github.suqi8.coui.kmp.utils.layerOverflow
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.launch
 
 /**
  * The COUI 17 floating navigation bar (`COUIBottomFloatingNavigationBar`): a 56dp capsule of 2 to 5
@@ -1207,8 +1207,7 @@ private const val LARGE_ICON_LAYOUT_ID = "floatingNavigationBarLargeIcon"
  * `ShadowUtils.SHADOW_CAUSTIC_DOWN` with the material and `SHADOW_LV3_B` without (as do the
  * accessory and the toolbars).
  */
-internal fun floatingBarShadowLevel(materialEffect: Boolean): OplusShadowLevel =
-    if (materialEffect) OplusShadowLevel.CausticDown else OplusShadowLevel.Level3B
+internal fun floatingBarShadowLevel(materialEffect: Boolean): OplusShadowLevel = if (materialEffect) OplusShadowLevel.CausticDown else OplusShadowLevel.Level3B
 
 /**
  * Draws the floating bar shadow ([floatingBarShadowLevel]) outside [shape]. [shadowElevation]

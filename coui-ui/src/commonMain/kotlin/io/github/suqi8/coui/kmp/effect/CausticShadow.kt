@@ -148,7 +148,9 @@ internal fun convertCausticShadowColor(color: Color, alpha: Float): Color {
     val luma = 0.299f * r + 0.587f * g + 0.114f * b
     return when (luma) {
         0f -> Color(0x82 / 255f, 0x82 / 255f, 0x82 / 255f, alpha)
+
         255f -> Color(0x0B / 255f, 0x0B / 255f, 0x0B / 255f, alpha)
+
         else -> Color(
             red = (r * 80f / luma).coerceIn(0f, 255f).toInt() / 255f,
             green = (g * 80f / luma).coerceIn(0f, 255f).toInt() / 255f,
@@ -163,6 +165,7 @@ internal fun convertCausticShadowColor(color: Color, alpha: Float): Color {
  * content, over a page of [pageLuminance], its alpha scaled by [alphaScale] at draw time (ChipTab
  * fades it in with the checked layer). Needs runtime shaders; elsewhere it draws nothing.
  */
+@Suppress("ktlint:compose:modifier-composed-check")
 internal fun Modifier.causticShadow(
     spec: CausticShadowSpec,
     color: Color,

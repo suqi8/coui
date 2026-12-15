@@ -53,7 +53,7 @@ fun FloatingNavigationBarScrim(
 /** Defaults for [FloatingNavigationBarScrim]. */
 object FloatingNavigationBarScrimDefaults {
     /** The scrim alpha at the bottom edge (`0xCC`). */
-    const val BottomAlpha = 0.8f
+    val BottomAlpha = 0.8f
 
     /** `nav_bar_content_height` (coui_bottom_floating_navigation_bar_min_height_without_padding_vertical). */
     private val ContentHeight = 88.dp

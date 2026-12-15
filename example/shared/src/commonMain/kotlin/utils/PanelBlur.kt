@@ -80,11 +80,9 @@ fun rememberMaterialBackdropProvider(backdrop: Backdrop?): MaterialBackdropProvi
     return remember(backdrop, active) {
         if (active && backdrop != null) {
             object : MaterialBackdropProvider {
-                override fun materialBackdrop(spec: MaterialBackdropSpec, shape: Shape): Modifier =
-                    Modifier.couiViewBlur(backdrop = backdrop, style = spec.toViewBlurStyle(), shape = shape)
+                override fun materialBackdrop(spec: MaterialBackdropSpec, shape: Shape): Modifier = Modifier.couiViewBlur(backdrop = backdrop, style = spec.toViewBlurStyle(), shape = shape)
 
-                override fun animatedMaterialBackdrop(spec: () -> MaterialBackdropSpec, shape: Shape): Modifier =
-                    Modifier.couiViewBlur(backdrop = backdrop, style = { spec().toViewBlurStyle() }, shape = shape)
+                override fun animatedMaterialBackdrop(spec: () -> MaterialBackdropSpec, shape: Shape): Modifier = Modifier.couiViewBlur(backdrop = backdrop, style = { spec().toViewBlurStyle() }, shape = shape)
             }
         } else {
             null

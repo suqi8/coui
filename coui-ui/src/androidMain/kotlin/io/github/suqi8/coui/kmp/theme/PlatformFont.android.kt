@@ -21,7 +21,7 @@ import java.io.RandomAccessFile
  */
 internal actual val PlatformDefaultFontFamily: FontFamily? by lazy {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return@lazy null
-    val file = File(OPlusUiFontPath)
+    val file = File(OPLUS_UI_FONT_PATH)
     if (!runCatching { file.isFile && file.canRead() && file.isVariableFont() }.getOrDefault(false)) return@lazy null
     FontFamily(
         (100..1000 step 100).map { weight ->
@@ -42,11 +42,11 @@ private fun File.isVariableFont(): Boolean = RandomAccessFile(this, "r").use { f
     (0 until tableCount).any {
         val tag = font.readInt()
         font.skipBytes(12) // checksum, offset, length
-        tag == FvarTag
+        tag == FVAR_TAG
     }
 }
 
-private const val OPlusUiFontPath = "/system/fonts/SysFont-Regular.ttf"
+private const val OPLUS_UI_FONT_PATH = "/system/fonts/SysFont-Regular.ttf"
 
 /** The OpenType tag `fvar`. */
-private const val FvarTag = 0x66766172
+private const val FVAR_TAG = 0x66766172

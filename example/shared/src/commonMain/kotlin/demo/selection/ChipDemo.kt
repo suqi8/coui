@@ -41,8 +41,8 @@ import io.github.suqi8.coui.kmp.preference.OverlayDropdownPreference
 import io.github.suqi8.coui.kmp.preference.SwitchPreference
 import io.github.suqi8.coui.kmp.shared.generated.resources.Res
 import io.github.suqi8.coui.kmp.shared.generated.resources.common_enabled
-import io.github.suqi8.coui.kmp.shared.generated.resources.common_material
 import io.github.suqi8.coui.kmp.shared.generated.resources.common_long_text
+import io.github.suqi8.coui.kmp.shared.generated.resources.common_material
 import io.github.suqi8.coui.kmp.shared.generated.resources.common_search
 import io.github.suqi8.coui.kmp.shared.generated.resources.common_selected
 import io.github.suqi8.coui.kmp.shared.generated.resources.common_show_icon

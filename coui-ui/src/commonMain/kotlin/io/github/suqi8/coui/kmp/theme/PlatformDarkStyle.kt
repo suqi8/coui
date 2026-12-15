@@ -81,13 +81,13 @@ private fun Color.liftedTo(lightness: Float): Color {
 /** CIE L* of this color's relative luminance (sRGB, D65). */
 private fun Color.lightness(): Float {
     val y = 0.2126f * red.linear() + 0.7152f * green.linear() + 0.0722f * blue.linear()
-    return if (y > LabEpsilon) 116f * cbrt(y) - 16f else LabKappa * y
+    return if (y > LAB_EPSILON) 116f * cbrt(y) - 16f else LAB_KAPPA * y
 }
 
 /** The neutral gray of CIE L* [lightness] (`ColorUtils.LABToColor(l, 0, 0)`). */
 internal fun grayOfLightness(lightness: Float): Color {
     val fy = (lightness + 16f) / 116f
-    val y = if (lightness > LabKappa * LabEpsilon) fy * fy * fy else lightness / LabKappa
+    val y = if (lightness > LAB_KAPPA * LAB_EPSILON) fy * fy * fy else lightness / LAB_KAPPA
     val c = if (y <= 0.0031308f) 12.92f * y else 1.055f * y.pow(1f / 2.4f) - 0.055f
     // Quantized like ColorUtils.LABToColor, which rounds each channel to 8 bits.
     val channel = (c.coerceIn(0f, 1f) * 255f).roundToInt()
@@ -96,5 +96,5 @@ internal fun grayOfLightness(lightness: Float): Color {
 
 private fun Float.linear(): Float = if (this <= 0.04045f) this / 12.92f else ((this + 0.055f) / 1.055f).pow(2.4f)
 
-private const val LabEpsilon = 216f / 24389f
-private const val LabKappa = 24389f / 27f
+private const val LAB_EPSILON = 216f / 24389f
+private const val LAB_KAPPA = 24389f / 27f

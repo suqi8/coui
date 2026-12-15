@@ -46,9 +46,9 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled
 import io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop
 import io.github.suqi8.coui.kmp.effect.ShadowEdgeShader
 import io.github.suqi8.coui.kmp.effect.SpotLightState
@@ -101,8 +102,14 @@ import kotlin.math.roundToInt
  * @param enabled Whether the [Chip] is enabled.
  * @param showRedDot Whether to draw the COUI hint red dot (`COUIChip.setShowRedDot`): a 6dp dot
  *   2dp after the label (or the [count]) and 6dp below the chip's top edge, inside the end padding.
- * @param materialEffect Whether the chip takes the COUI 17 chip tab material, an extension of
- *   COUIChip, which has none: see [ChipDefaults.MaterialEffect].
+ * @param materialEffect Whether the chip draws the COUI 17 chip tab material, an extension: COUIChip
+ *   has none, but chips sit next to chip tabs and match them with it on. Unselected, the chip is the
+ *   chip tab glass (the backdrop blur under a [io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop],
+ *   else the material flattened over `COUITheme.colorScheme.background`); selected, it keeps its
+ *   accent fill and gains the edge light of a material FAB, the chip tab's caustic shadow and a
+ *   caustic light of its own hue. The touch spotlight replaces the press and hover tints. Without
+ *   runtime shaders only the glass and the shadow remain. Follows
+ *   [io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled] by default.
  * @param icon The optional leading icon of the [Chip], laid out in a [ChipDefaults.IconSize] box.
  *   [LocalContentColor] is provided with the current label color so a default [Icon] is tinted
  *   like COUIChip with chipIconApplyTint enabled.
@@ -135,7 +142,7 @@ fun Chip(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     showRedDot: Boolean = false,
-    materialEffect: Boolean = ChipDefaults.MaterialEffect,
+    materialEffect: Boolean = LocalCOUIMaterialEffectEnabled.current,
     icon: (@Composable () -> Unit)? = null,
     onClose: (() -> Unit)? = null,
     count: String? = null,
@@ -188,7 +195,7 @@ fun Chip(
  * @param modifier The modifier to be applied to the chip.
  * @param enabled Whether the chip is enabled.
  * @param showRedDot Whether to draw the COUI hint red dot after the label, see [Chip].
- * @param materialEffect Whether the chip takes the chip tab material, see [Chip].
+ * @param materialEffect Whether the chip draws the chip tab material, see [Chip].
  * @param icon The optional leading icon, laid out in a [ChipDefaults.SuggestionIconSize] box.
  * @param onClose When not `null`, the chip shows the close icon and calls this when it is tapped,
  *   see [Chip].
@@ -209,7 +216,7 @@ fun SuggestionChip(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     showRedDot: Boolean = false,
-    materialEffect: Boolean = ChipDefaults.MaterialEffect,
+    materialEffect: Boolean = LocalCOUIMaterialEffectEnabled.current,
     icon: (@Composable () -> Unit)? = null,
     onClose: (() -> Unit)? = null,
     count: String? = null,
@@ -255,7 +262,7 @@ fun SuggestionChip(
  * @param onClick The callback when the chip is clicked.
  * @param modifier The modifier to be applied to the chip.
  * @param enabled Whether the chip is enabled.
- * @param materialEffect Whether the chip takes the chip tab material, see [Chip].
+ * @param materialEffect Whether the chip draws the chip tab material, see [Chip].
  * @param colors The [ChipColors] of the chip; only the unselected colors are used.
  * @param interactionSource The [MutableInteractionSource] to be used for the chip.
  * @param icon The icon, laid out in a [ChipDefaults.CollapsableIconSize] box.
@@ -265,7 +272,7 @@ fun IconChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    materialEffect: Boolean = ChipDefaults.MaterialEffect,
+    materialEffect: Boolean = LocalCOUIMaterialEffectEnabled.current,
     colors: ChipColors = ChipDefaults.chipColors(),
     interactionSource: MutableInteractionSource? = null,
     icon: @Composable () -> Unit,
@@ -803,16 +810,6 @@ private val ChipRedDotOffsetVertical = 6.dp
 
 /** Contains default values used by [Chip]. */
 object ChipDefaults {
-    /**
-     * Whether chips take the COUI 17 chip tab material by default. An extension: COUIChip has no
-     * material, but chips sit next to chip tabs and match them with it on. Unselected, a chip is the
-     * chip tab glass (the backdrop blur with a [io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop],
-     * else the material flattened over the page); selected, it keeps its accent fill and gains the
-     * chip tab edge light, caustic shadow and caustic light. The touch spotlight replaces the press
-     * and hover tints. Without runtime shaders only the glass and the shadow remain.
-     */
-    const val MaterialEffect: Boolean = true
-
     /** The minimum width of a chip (COUI coui_chip_default_min_width). */
     val MinWidth = 52.dp
 

@@ -1410,7 +1410,7 @@ private fun TopAppBarLayout(
         val largeTitleTop = if (largeTitleBottomMargin.isSpecified) {
             // Gravity bottom (COUICollapsingTextHelper: `bottom - height + descent`): the baseline,
             // not the descent, sits on the bound.
-            val descent = (largeTitleFontSize.toPx() * TitleFontDescent).roundToInt()
+            val descent = (largeTitleFontSize.toPx() * TITLE_FONT_DESCENT).roundToInt()
             expandedHeight.roundToPx() - largeTitleBottomMargin.roundToPx() - largeTitleHeight + descent
         } else {
             TopAppBarDefaults.LargeTitleTopPadding.roundToPx()
@@ -2022,7 +2022,7 @@ private val CollapsedTitleSwapFraction = 0.9999f
  * The font's descent in em (Roboto's hhea descent 500 over 2048 units, the metrics the COUI type
  * model assumes; see `COUIFontMetricsHeight`).
  */
-private const val TitleFontDescent = 500f / 2048f
+private const val TITLE_FONT_DESCENT = 500f / 2048f
 
 /**
  * End scale of the fading large title in fade mode

@@ -74,13 +74,15 @@ internal class OplusShadowLevel(val light: OplusShadowParams, val dark: OplusSha
     fun verticalReach(density: Density, casterHeight: Dp = 200.dp): OplusShadowReach {
         var above = 0f
         var below = 0f
-        for (p in arrayOf(light, dark)) with(density) {
-            val z = p.elevation.toPx()
-            val lightZ = (if (p.lightZ > 0.dp) p.lightZ else OplusShadowShader.SystemLightZ).toPx()
-            val radius = (if (p.lightRadius > 0.dp) p.lightRadius else OplusShadowShader.SystemLightRadius).toPx()
-            val g = oplusShadowGeometry(casterHeight.toPx(), casterHeight.toPx(), 0f, z, p.lightY.toPx(), lightZ, radius)
-            above = max(above, max(g.ambientInset, -g.spotTop))
-            below = max(below, max(g.ambientInset, g.spotBottom - casterHeight.toPx()))
+        for (p in arrayOf(light, dark)) {
+            with(density) {
+                val z = p.elevation.toPx()
+                val lightZ = (if (p.lightZ > 0.dp) p.lightZ else OplusShadowShader.SystemLightZ).toPx()
+                val radius = (if (p.lightRadius > 0.dp) p.lightRadius else OplusShadowShader.SystemLightRadius).toPx()
+                val g = oplusShadowGeometry(casterHeight.toPx(), casterHeight.toPx(), 0f, z, p.lightY.toPx(), lightZ, radius)
+                above = max(above, max(g.ambientInset, -g.spotTop))
+                below = max(below, max(g.ambientInset, g.spotBottom - casterHeight.toPx()))
+            }
         }
         return with(density) { OplusShadowReach(above.toDp(), below.toDp()) }
     }
@@ -92,15 +94,17 @@ internal class OplusShadowLevel(val light: OplusShadowParams, val dark: OplusSha
      */
     fun visibleReach(density: Density, casterSize: Dp = 200.dp): Dp {
         var reach = 0f
-        for (p in arrayOf(light, dark)) with(density) {
-            val size = casterSize.toPx()
-            val lightZ = (if (p.lightZ > 0.dp) p.lightZ else OplusShadowShader.SystemLightZ).toPx()
-            val radius = (if (p.lightRadius > 0.dp) p.lightRadius else OplusShadowShader.SystemLightRadius).toPx()
-            val g = oplusShadowGeometry(size, size, 0f, p.elevation.toPx(), p.lightY.toPx(), lightZ, radius)
-            val ambientAlpha = p.colorAlpha * OplusShadowShader.AMBIENT_ALPHA
-            reach = max(reach, visibleOutset(g.ambientInset, g.ambientBlur, g.ambientUmbra, ambientAlpha))
-            val spotOuter = max(max(-g.spotTop, g.spotBottom - size), max(-g.spotLeft, g.spotRight - size))
-            reach = max(reach, visibleOutset(spotOuter, g.spotBlur, g.spotUmbra, p.colorAlpha))
+        for (p in arrayOf(light, dark)) {
+            with(density) {
+                val size = casterSize.toPx()
+                val lightZ = (if (p.lightZ > 0.dp) p.lightZ else OplusShadowShader.SystemLightZ).toPx()
+                val radius = (if (p.lightRadius > 0.dp) p.lightRadius else OplusShadowShader.SystemLightRadius).toPx()
+                val g = oplusShadowGeometry(size, size, 0f, p.elevation.toPx(), p.lightY.toPx(), lightZ, radius)
+                val ambientAlpha = p.colorAlpha * OplusShadowShader.AMBIENT_ALPHA
+                reach = max(reach, visibleOutset(g.ambientInset, g.ambientBlur, g.ambientUmbra, ambientAlpha))
+                val spotOuter = max(max(-g.spotTop, g.spotBottom - size), max(-g.spotLeft, g.spotRight - size))
+                reach = max(reach, visibleOutset(spotOuter, g.spotBlur, g.spotUmbra, p.colorAlpha))
+            }
         }
         return with(density) { reach.toDp() }
     }
@@ -116,8 +120,7 @@ internal class OplusShadowLevel(val light: OplusShadowParams, val dark: OplusSha
     }
 
     companion object {
-        private fun p(elevation: Int, color: Int, y: Int, z: Int, r: Int) =
-            OplusShadowParams(elevation.dp, color / 255f, y.dp, z.dp, r.dp)
+        private fun p(elevation: Int, color: Int, y: Int, z: Int, r: Int) = OplusShadowParams(elevation.dp, color / 255f, y.dp, z.dp, r.dp)
 
         /** `SHADOW_LV1` (0), level1. */
         val Level1 = OplusShadowLevel(p(50, 20, -600, 10000, 2000), p(40, 60, -1200, 10000, 2000))
@@ -179,7 +182,6 @@ internal object OplusShadowShader {
     /** `ambient_shadow_alpha` 0.039 as HWUI stores it, a byte: 9 / 255. */
     const val AMBIENT_ALPHA = 9f / 255f
 
-
     /** The system light z (`light_z`) a level with lightZ 0 keeps. */
     val SystemLightZ = 500.dp
 
@@ -225,6 +227,7 @@ internal object OplusShadowShader {
  * [casterInsetX] / [casterInsetY] on each side (a tooltip body inside its arrow margin). Needs
  * runtime shaders; elsewhere draws nothing.
  */
+@Suppress("ktlint:compose:modifier-composed-check")
 internal fun Modifier.oplusShadow(
     level: OplusShadowLevel,
     shape: Shape,

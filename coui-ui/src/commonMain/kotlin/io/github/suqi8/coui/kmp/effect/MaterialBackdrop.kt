@@ -59,9 +59,13 @@ private fun applyLayer(dst: Color, src: Color, mode: BlendMode): Color {
                 else -> (d[i] / (1f - s[i])).coerceAtMost(1f)
             }
         }
+
         BlendMode.Overlay -> FloatArray(3) { i -> if (d[i] <= 0.5f) 2f * d[i] * s[i] else 1f - 2f * (1f - d[i]) * (1f - s[i]) }
+
         BlendMode.Luminosity -> setLuminosity(d, luminosity(s))
+
         BlendMode.Color -> setLuminosity(s, luminosity(d))
+
         else -> s
     }
     return Color(
