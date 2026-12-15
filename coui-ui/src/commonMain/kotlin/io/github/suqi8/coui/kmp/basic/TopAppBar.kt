@@ -1644,6 +1644,19 @@ private fun SmallTopAppBarLayout(
         { -(scrollBehavior?.state?.contentOffset ?: 0f) }
     }
 
+    // With a subtitle the two lines are laid out tight (ascent to descent, no theme line height),
+    // as the collapsed COUI app bar stack is, so both fit the 52dp toolbar and centre in it; the
+    // theme's line heights pushed the stack past it and the title up against the status bar.
+    val headlineS = COUITheme.textStyles.headlineS
+    val smallTitleStyle = remember(headlineS, subtitle.isEmpty()) {
+        if (subtitle.isEmpty()) headlineS else headlineS.copy(lineHeight = TextUnit.Unspecified, lineHeightStyle = null)
+    }
+    val subtitleTextSize = with(LocalDensity.current) { SmallSubtitleTextSize.toSp() }
+    val bodyM = COUITheme.textStyles.bodyM
+    val smallSubtitleStyle = remember(bodyM, subtitleTextSize) {
+        bodyM.copy(fontSize = subtitleTextSize, lineHeight = TextUnit.Unspecified, lineHeightStyle = null)
+    }
+
     Layout(
         {
             // Backing layer: the condensed-light backdrop blur sits behind everything else in the
@@ -1674,7 +1687,7 @@ private fun SmallTopAppBarLayout(
                         maxLines = 1,
                         fontSize = titleTextSize,
                         fontWeight = SmallTitleFontWeight,
-                        style = COUITheme.textStyles.headlineS,
+                        style = smallTitleStyle,
                         overflow = TextOverflow.Ellipsis,
                         softWrap = false,
                     )
@@ -1684,12 +1697,12 @@ private fun SmallTopAppBarLayout(
                 actions()
             }
             if (subtitle.isNotEmpty()) {
-                // Subtitle: coui_toolbar_subtitle_text_size, single line.
+                // Subtitle: coui_toolbar_subtitle_text_size (13dp), single line.
                 Box(Modifier.layoutId("subtitle")) {
                     Text(
                         text = subtitle,
                         color = animatedSubtitleColor,
-                        style = COUITheme.textStyles.bodyM,
+                        style = smallSubtitleStyle,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         softWrap = false,
@@ -1953,6 +1966,9 @@ private val CollapsedTitleTextSize = 24.dp
  * `COUICollapsingToolbarLayout` switches to while a subtitle stays visible at full collapse.
  */
 private val CollapsedTitleWithSubtitleTextSize = 18.dp
+
+/** COUI `coui_toolbar_subtitle_text_size`: the subtitle of a small (toolbar) top bar. */
+private val SmallSubtitleTextSize = 13.dp
 
 /**
  * The weight of the [SmallTopAppBar] title: the COUI 17 toolbar title
