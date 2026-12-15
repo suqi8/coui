@@ -4,6 +4,7 @@ package io.github.suqi8.coui.kmp.effect
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -137,6 +138,18 @@ fun interface MaterialBackdropProvider {
  * use the backdrop either (`drawableMaterialEffect`).
  */
 val LocalMaterialBackdrop = staticCompositionLocalOf<MaterialBackdropProvider?> { null }
+
+/**
+ * The opaque colour right behind the content. Materials with no backdrop to blur
+ * ([LocalMaterialBackdrop] is null) flatten their layers over it instead, as
+ * [io.github.suqi8.coui.kmp.basic.ChipTab] does on a plain page.
+ *
+ * [io.github.suqi8.coui.kmp.basic.Scaffold] provides its `containerColor` and
+ * [io.github.suqi8.coui.kmp.basic.Card] its fill, when they are opaque. [Color.Unspecified], the
+ * default, stands for `COUITheme.colorScheme.background`. Provide it yourself for content drawn on
+ * a surface of your own.
+ */
+val LocalMaterialPageColor = compositionLocalOf { Color.Unspecified }
 
 /**
  * How [MaterialBlurSpec.blendColor] is blended over the blurred backdrop: the `OplusBlurParam`

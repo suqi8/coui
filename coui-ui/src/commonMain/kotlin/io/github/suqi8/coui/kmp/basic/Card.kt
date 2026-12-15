@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import io.github.suqi8.coui.kmp.effect.LocalMaterialPageColor
 import io.github.suqi8.coui.kmp.effect.couiPressScale
 import io.github.suqi8.coui.kmp.interfaces.HoldDownObserver
 import io.github.suqi8.coui.kmp.interfaces.collectIsHeldDownAsState
@@ -282,8 +283,11 @@ private fun BasicCard(
     } else {
         Modifier
     }
+    // Chips and other flattened materials on the card sit over its fill.
+    val outerPageColor = LocalMaterialPageColor.current
     CompositionLocalProvider(
         LocalContentColor provides contentColor,
+        LocalMaterialPageColor provides if (color.alpha >= 1f) color else outerPageColor,
     ) {
         Box(
             modifier = modifier

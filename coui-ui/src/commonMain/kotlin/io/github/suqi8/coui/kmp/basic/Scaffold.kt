@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
+import io.github.suqi8.coui.kmp.effect.LocalMaterialPageColor
 import io.github.suqi8.coui.kmp.effect.LocalPopupMaterialBlur
 import io.github.suqi8.coui.kmp.overlay.OverlayDialog
 import io.github.suqi8.coui.kmp.theme.COUITheme
@@ -102,6 +103,9 @@ fun Scaffold(
     // host inside that recording, so popups there must not blur the page.
     val hostInsideBackdrop = LocalPopupMaterialBlur.current != null
     val rootHostInsideBackdrop = if (parentRootPopupStates != null) LocalRootPopupHostInsideBackdrop.current else hostInsideBackdrop
+    // A translucent container shows what is behind the scaffold: keep the outer page colour.
+    val outerPageColor = LocalMaterialPageColor.current
+    val materialPageColor = if (containerColor.alpha >= 1f) containerColor else outerPageColor
     Surface(
         modifier = modifier.onConsumedWindowInsetsChanged { consumedWindowInsets ->
             // Exclude currently consumed window insets from user provided contentWindowInsets
@@ -116,6 +120,7 @@ fun Scaffold(
             LocalRootPopupStates provides rootPopupStates,
             LocalPopupHostInsideBackdrop provides hostInsideBackdrop,
             LocalRootPopupHostInsideBackdrop provides rootHostInsideBackdrop,
+            LocalMaterialPageColor provides materialPageColor,
         ) {
             ScaffoldLayout(
                 topBar = topBar,

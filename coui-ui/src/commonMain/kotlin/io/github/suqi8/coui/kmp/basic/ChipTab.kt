@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -69,6 +70,7 @@ import io.github.suqi8.coui.kmp.effect.FrameworkEdgeBlendMode
 import io.github.suqi8.coui.kmp.effect.FrameworkShadowBlendMode
 import io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled
 import io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop
+import io.github.suqi8.coui.kmp.effect.LocalMaterialPageColor
 import io.github.suqi8.coui.kmp.effect.MaterialBackdropSpec
 import io.github.suqi8.coui.kmp.effect.OplusShadowLevel
 import io.github.suqi8.coui.kmp.effect.ShadowEdgePresets
@@ -117,10 +119,11 @@ import kotlin.math.roundToInt
  * - **Backdrop**: `COUIMaterialEffect.setViewBlurEffect` between the unselected and the selected
  *   `COUIMaterialBlurEffect` presets of [materialType] (see [ChipTabDefaults.backdropSpec]). The
  *   backdrop replaces the fill and blurs what a [LocalMaterialBackdrop] provider records; coui-ui
- *   has no backdrop capture of its own. Without a provider the chip assumes the page behind it is
- *   the plain [io.github.suqi8.coui.kmp.theme.Colors.background] and paints the material flattened
- *   over it, which is what ColorOS 17 shows there (the notes app's folder chips: 31 / 57 over a
- *   black page in dark mode). A chip on a card or a picture needs a provider to match.
+ *   has no backdrop capture of its own. Without a provider the chip paints the material flattened
+ *   over the opaque surface behind it, [LocalMaterialPageColor] (the [Scaffold] or [Card] it sits
+ *   on, else [io.github.suqi8.coui.kmp.theme.Colors.background]), which is what ColorOS 17 shows
+ *   there (the notes app's folder chips: 31 / 57 over a black page in dark mode). A chip on a
+ *   picture needs a provider to match.
  * - **Edge light + inner shadow**: the `TYPE_NO_EFFECT_BASE_1` -> `TYPE_FRAMEWORK_CAPSULE_2`
  *   stroke effect, interpolated by the selection (an unselected chip has none).
  * - **Touch spotlight**: `COUISpotLightEffect.TYPE_CHIP_TAB`, which replaces the press and hover
@@ -740,8 +743,9 @@ private fun ChipTabSurface(
     // The selected fill is what the framework stroke blends into.
     // With the material on and no backdrop to blur (a plain page), the chip is the material
     // flattened over the page colour, as ColorOS 17 draws it there (the notes app's folder chips),
-    // not the fill of a device without the material.
-    val flatMaterialBase = COUITheme.colorScheme.background
+    // not the fill of a device without the material. The page colour is the surface right behind the
+    // chip (LocalMaterialPageColor: the scaffold or card it sits on).
+    val flatMaterialBase = LocalMaterialPageColor.current.takeOrElse { COUITheme.colorScheme.background }
     val flatMaterial = materialEffect && LocalMaterialBackdrop.current == null
     val strokeContentLuminance = if (flatMaterial) {
         frameworkContentLuminance(ChipTabDefaults.backdropSpec(isDark, materialType, 1f).flatten(flatMaterialBase), flatMaterialBase)
@@ -825,7 +829,7 @@ private fun ChipTabSurface(
                             shape = shadowShape,
                             cornerRadius = cornerRadius,
                             isDark = isDark,
-                            pageColor = COUITheme.colorScheme.background,
+                            pageColor = flatMaterialBase,
                             checked = { checkedLayer.value },
                         )
                     } else {
