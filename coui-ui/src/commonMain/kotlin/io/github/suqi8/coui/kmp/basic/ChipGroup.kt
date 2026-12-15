@@ -35,10 +35,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
-import io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled
-import io.github.suqi8.coui.kmp.effect.OplusShadowLevel
-import io.github.suqi8.coui.kmp.utils.layerOverflowInner
-import io.github.suqi8.coui.kmp.utils.layerOverflowOuter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -75,8 +71,6 @@ import kotlinx.coroutines.launch
  * @param singleLine Whether the chips stay on one row (`COUIChipGroup.setSingleLine`).
  * @param collapsable Whether the group may collapse to [collapsedMaxRows] rows
  *   (`COUIChipGroup.setIsCollapsable`).
- * @param materialEffect Whether the expand / collapse button draws the chip material (see [Chip]);
- *   the chips of [content] take their own.
  * @param collapsedMaxRows The number of rows shown while collapsed
  *   (`COUIChipGroup.setCollapsedMaxRows`, 3 by default).
  * @param horizontalSpacing The spacing between two chips of a row.
@@ -93,7 +87,6 @@ fun ChipGroup(
     state: ChipGroupState = rememberChipGroupState(),
     singleLine: Boolean = false,
     collapsable: Boolean = false,
-    materialEffect: Boolean = LocalCOUIMaterialEffectEnabled.current,
     collapsedMaxRows: Int = ChipGroupDefaults.CollapsedMaxRows,
     horizontalSpacing: Dp = ChipGroupDefaults.HorizontalSpacing,
     verticalSpacing: Dp = ChipGroupDefaults.VerticalSpacing,
@@ -114,14 +107,12 @@ fun ChipGroup(
                     // while the other one fades in. A button on its way out ignores taps.
                     IconChip(
                         onClick = { if (motion.isShown(ChipGroupExpandButtonKey)) state.collapsed = false },
-                        materialEffect = materialEffect,
                         colors = collapseButtonColors,
                     ) {
                         Icon(imageVector = ChipExpandIcon, contentDescription = null)
                     }
                     IconChip(
                         onClick = { if (motion.isShown(ChipGroupCollapseButtonKey)) state.collapsed = true },
-                        materialEffect = materialEffect,
                         colors = collapseButtonColors,
                     ) {
                         Icon(imageVector = ChipCollapseIcon, contentDescription = null)
@@ -129,12 +120,7 @@ fun ChipGroup(
                 }
             },
         ),
-        // animateContentSize clips to the size it animates: lay it out larger by the selected chips'
-        // shadow reach on every side, so the clip leaves their shadows whole.
-        modifier = modifier
-            .layerOverflowOuter(ChipGroupShadowOverflow)
-            .animateContentSize(animationSpec = ChipGroupSizeSpring)
-            .layerOverflowInner(ChipGroupShadowOverflow),
+        modifier = modifier.animateContentSize(animationSpec = ChipGroupSizeSpring),
     ) { (chipMeasurables, buttonMeasurables), constraints ->
         val hSpacing = horizontalSpacing.roundToPx()
         val vSpacing = verticalSpacing.roundToPx()
@@ -551,6 +537,3 @@ private fun chevronIcon(name: String, pathData: String): ImageVector = ImageVect
         strokeLineJoin = StrokeJoin.Round,
     )
 }.build()
-
-/** How far a selected chip's shadow reaches past the group, kept inside the size animation's clip. */
-private val ChipGroupShadowOverflow = OplusShadowLevel.CausticUpper.layerOverflow()
