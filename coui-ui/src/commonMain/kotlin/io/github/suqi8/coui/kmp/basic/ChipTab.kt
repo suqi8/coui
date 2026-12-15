@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.changedToUp
@@ -98,6 +99,7 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
@@ -746,17 +748,7 @@ private fun ChipTabSurface(
     } else {
         frameworkContentLuminance(colors.selectedContainerColor, COUITheme.colorScheme.backgroundWithCard)
     }
-    val shaders = remember(materialEffect) {
-        if (materialEffect && isRuntimeShaderSupported()) {
-            ChipTabShaders(
-                shadowPass = RuntimeShader(ShadowEdgeShader.Source),
-                edgePass = RuntimeShader(ShadowEdgeShader.Source),
-                spotLight = RuntimeShader(SpotLightShader.Source),
-            )
-        } else {
-            null
-        }
-    }
+    val shaders = rememberChipMaterialShaders(materialEffect)
 
     // COUIChipTab.applyMaterialEffect: the backdrop replaces the fill. It can only be drawn when the
     // app provides a backdrop. The selection fraction is read while drawing: a new backdrop modifier
@@ -827,26 +819,23 @@ private fun ChipTabSurface(
                 .couiPressScale(pressed = isPressed, enabled = enabled)
                 // COUIChipTab.applyShadow: setElevationToView(chip, SHADOW_CAUSTIC_UPPER or
                 // SHADOW_LV3_A, checkedLayerAlpha), the elevation growing with the selection.
-                .oplusShadow(
-                    level = if (materialEffect) OplusShadowLevel.CausticUpper else OplusShadowLevel.Level3A,
-                    shape = shadowShape,
-                    cornerRadius = cornerRadius,
-                    isDark = isDark,
-                    elevationScale = { checkedLayer.value },
-                )
-                // COUIChipTab.setCausticShadow: the caustic light (level 1, coui_caustic_color_3)
-                // fading in with the checked layer.
                 .then(
                     if (materialEffect) {
-                        Modifier.causticShadow(
-                            spec = CausticShadowSpec.Level1,
-                            color = causticColor3(isDark),
+                        Modifier.chipMaterialShadow(
+                            shape = shadowShape,
                             cornerRadius = cornerRadius,
-                            pageLuminance = causticLuminance(COUITheme.colorScheme.background),
-                            alphaScale = { checkedLayer.value },
+                            isDark = isDark,
+                            pageColor = COUITheme.colorScheme.background,
+                            checked = { checkedLayer.value },
                         )
                     } else {
-                        Modifier
+                        Modifier.oplusShadow(
+                            level = OplusShadowLevel.Level3A,
+                            shape = shadowShape,
+                            cornerRadius = cornerRadius,
+                            isDark = isDark,
+                            elevationScale = { checkedLayer.value },
+                        )
                     },
                 )
                 .drawWithContent {
@@ -875,28 +864,11 @@ private fun ChipTabSurface(
                     val radius = min(cornerRadius.toPx(), size.minDimension / 2f)
                     val strokeWidth = ChipTabCheckedStrokeWidth.toPx()
                     val commonArray = ShadowEdgeShader.commonArray(size.width, size.height, radius, weight = ChipTabCornerWeight)
-                    val strokeParams = if (isDark) ChipTabStrokeDark else ChipTabStrokeLight
                     onDrawWithContent {
                         val checked = checkedLayer.value.coerceIn(0f, 1f)
 
                         // COUIChipTab.draw: the spotlight goes down before the chip drawable.
-                        val glow = spotlight.progress.value
-                        if (shaders != null && glow > 0f) {
-                            val light = spotlight.position.value
-                            shaders.spotLight.setFloatUniform(
-                                "u_lightPosAndHeight",
-                                light.x,
-                                light.y,
-                                SpotLightShader.radius(glow, spotlight.extinguishing, CHIP_TAB_SPOT_END_RADIUS),
-                                (if (isDark) CHIP_TAB_SPOT_INTENSITY_DARK else CHIP_TAB_SPOT_INTENSITY_LIGHT) * glow,
-                            )
-                            shaders.spotLight.setFloatUniform("u_lightColorAndAmbient", 1f, 1f, 1f, CHIP_TAB_SPOT_AMBIENT)
-                            shaders.spotLight.setFloatUniform("u_lightingParams", CHIP_TAB_SPOT_DIFFUSE, CHIP_TAB_SPOT_LIGHT_HEIGHT, 0f, 0f)
-                            drawRect(
-                                brush = shaders.spotLight.asBrush(),
-                                blendMode = if (isDark) BlendMode.SrcOver else BlendMode.Plus,
-                            )
-                        }
+                        if (shaders != null) drawChipSpotLight(shaders, spotlight, isDark)
 
                         // drawDualLayerBackground: without the blur the drawable paints the fill.
                         if (!blurred && flatMaterial) {
@@ -923,68 +895,13 @@ private fun ChipTabSurface(
                         val press = pressProgress.value
                         if (press > 0f) drawRect(pressMask, alpha = press.coerceIn(0f, 1f))
 
-                        // COUIChipTab.applyMaterialEffect: TYPE_NO_EFFECT_BASE_1 -> TYPE_FRAMEWORK_CAPSULE_2
-                        // by the checked layer alpha, every parameter lerped from zero.
-                        if (shaders != null && checked > CHIP_TAB_MIN_VISIBLE_LAYER_ALPHA) {
-                            for (pass in arrayOf(shaders.shadowPass, shaders.edgePass)) {
-                                pass.setFloatUniform("u_commonArray", commonArray)
-                                pass.setFloatUniform("u_shadow", 1f)
-                                pass.setFloatUniform(
-                                    "u_shadowArray",
-                                    ShadowEdgeShader.shadowArray(
-                                        spec = ShadowEdgePresets.FrameworkCapsuleShadow,
-                                        width = size.width,
-                                        height = size.height,
-                                        fadeWidthScale = strokeParams.shadowFadeScale * checked,
-                                        fadeAlphaInScale = strokeParams.shadowFadeIn * checked,
-                                        fadeAlphaOutScale = strokeParams.shadowFadeOut * checked,
-                                        density = density,
-                                    ),
-                                )
-                                pass.setFloatUniform("u_edge", 1f)
-                                pass.setFloatUniform(
-                                    "u_edgeArray",
-                                    ShadowEdgeShader.edgeArray(
-                                        spec = ShadowEdgePresets.FrameworkCapsuleEdge,
-                                        width = size.width,
-                                        height = size.height,
-                                        lineWidth = (strokeParams.edgeWidth * checked).dp.toPx(),
-                                        lineAlpha = strokeParams.edgeAlpha * checked,
-                                        lineAngle = strokeParams.edgeAngle * checked,
-                                        density = density,
-                                    ),
-                                )
-                            }
-                            splitFrameworkStroke(
-                                shadowPass = shaders.shadowPass,
-                                edgePass = shaders.edgePass,
-                                contentLuminance = strokeContentLuminance,
-                            )
-                            drawRect(shaders.edgePass.asBrush(), blendMode = FrameworkEdgeBlendMode)
-                            drawRect(shaders.shadowPass.asBrush(), blendMode = FrameworkShadowBlendMode)
+                        if (shaders != null) {
+                            drawChipEdgeLight(shaders, commonArray, checked, isDark, strokeContentLuminance)
                         }
                         drawContent()
                     }
                 }
-                .then(
-                    if (spotlightOn) {
-                        // COUIChipTab.dispatchTouchEvent feeds the spotlight; touches are only observed.
-                        Modifier.pointerInput(Unit) {
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false)
-                                scope.launch { spotlight.glow(down.position) }
-                                while (true) {
-                                    val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                                    if (change.changedToUp() || !change.pressed) break
-                                    scope.launch { spotlight.follow(change.position) }
-                                }
-                                scope.launch { spotlight.extinguish() }
-                            }
-                        }
-                    } else {
-                        Modifier
-                    },
-                )
+                .then(if (spotlightOn) Modifier.chipSpotLightInput(spotlight, scope) else Modifier)
                 // COUIChip.handleActionDown starts the press scale and the press mask on ACTION_DOWN,
                 // also inside the scrolling ChipTabRow, where a clickable would wait for the tap
                 // timeout first.
@@ -1004,12 +921,144 @@ private fun ChipTabSurface(
     }
 }
 
-/** The three runtime shaders of a material chip tab. */
-private class ChipTabShaders(
+/**
+ * The three runtime shaders of the chip tab material, also drawn by a [Chip] with its material on:
+ * the two framework stroke passes and the spotlight.
+ */
+internal class ChipMaterialShaders(
     val shadowPass: RuntimeShader,
     val edgePass: RuntimeShader,
     val spotLight: RuntimeShader,
 )
+
+/**
+ * The [ChipMaterialShaders] of a chip with [materialEffect] on. `null` without the material or
+ * without runtime shaders, as `COUIShadowEdgeDrawable` and `COUISpotLightEffectDrawable` need them;
+ * the chip then behaves as with the material off.
+ */
+@Composable
+internal fun rememberChipMaterialShaders(materialEffect: Boolean): ChipMaterialShaders? = remember(materialEffect) {
+    if (materialEffect && isRuntimeShaderSupported()) {
+        ChipMaterialShaders(
+            shadowPass = RuntimeShader(ShadowEdgeShader.Source),
+            edgePass = RuntimeShader(ShadowEdgeShader.Source),
+            spotLight = RuntimeShader(SpotLightShader.Source),
+        )
+    } else {
+        null
+    }
+}
+
+/**
+ * `COUIChipTab.applyShadow` + `setCausticShadow` with the material on: the `SHADOW_CAUSTIC_UPPER`
+ * shadow and the level-1 caustic light in [causticColor] (`coui_caustic_color_3` for a chip tab),
+ * both growing with [checked].
+ */
+internal fun Modifier.chipMaterialShadow(
+    shape: Shape,
+    cornerRadius: Dp,
+    isDark: Boolean,
+    pageColor: Color,
+    checked: () -> Float,
+    causticColor: Color = causticColor3(isDark),
+): Modifier = this
+    .oplusShadow(
+        level = OplusShadowLevel.CausticUpper,
+        shape = shape,
+        cornerRadius = cornerRadius,
+        isDark = isDark,
+        elevationScale = checked,
+    )
+    .causticShadow(
+        spec = CausticShadowSpec.Level1,
+        color = causticColor,
+        cornerRadius = cornerRadius,
+        pageLuminance = causticLuminance(pageColor),
+        alphaScale = checked,
+    )
+
+/** `COUISpotLightEffect.TYPE_CHIP_TAB`: the touch spotlight, drawn before the chip drawable. */
+internal fun DrawScope.drawChipSpotLight(shaders: ChipMaterialShaders, spotlight: SpotLightState, isDark: Boolean) {
+    val glow = spotlight.progress.value
+    if (glow <= 0f) return
+    val light = spotlight.position.value
+    shaders.spotLight.setFloatUniform(
+        "u_lightPosAndHeight",
+        light.x,
+        light.y,
+        SpotLightShader.radius(glow, spotlight.extinguishing, CHIP_TAB_SPOT_END_RADIUS),
+        (if (isDark) CHIP_TAB_SPOT_INTENSITY_DARK else CHIP_TAB_SPOT_INTENSITY_LIGHT) * glow,
+    )
+    shaders.spotLight.setFloatUniform("u_lightColorAndAmbient", 1f, 1f, 1f, CHIP_TAB_SPOT_AMBIENT)
+    shaders.spotLight.setFloatUniform("u_lightingParams", CHIP_TAB_SPOT_DIFFUSE, CHIP_TAB_SPOT_LIGHT_HEIGHT, 0f, 0f)
+    drawRect(
+        brush = shaders.spotLight.asBrush(),
+        blendMode = if (isDark) BlendMode.SrcOver else BlendMode.Plus,
+    )
+}
+
+/**
+ * `COUIChipTab.applyMaterialEffect`: the edge light, `TYPE_NO_EFFECT_BASE_1` ->
+ * `TYPE_FRAMEWORK_CAPSULE_2` by the [checked] layer alpha with every parameter lerped from zero,
+ * blended into what lies beneath it in the chip's layer, whose luminance is [contentLuminance].
+ * [strokeParams] are the `TYPE_FRAMEWORK_CAPSULE_2` ones of a chip tab unless given.
+ */
+internal fun DrawScope.drawChipEdgeLight(
+    shaders: ChipMaterialShaders,
+    commonArray: FloatArray,
+    checked: Float,
+    isDark: Boolean,
+    contentLuminance: Float,
+    strokeParams: StrokeEffectParams = if (isDark) ChipTabStrokeDark else ChipTabStrokeLight,
+) {
+    if (checked <= CHIP_TAB_MIN_VISIBLE_LAYER_ALPHA) return
+    for (pass in arrayOf(shaders.shadowPass, shaders.edgePass)) {
+        pass.setFloatUniform("u_commonArray", commonArray)
+        pass.setFloatUniform("u_shadow", 1f)
+        pass.setFloatUniform(
+            "u_shadowArray",
+            ShadowEdgeShader.shadowArray(
+                spec = ShadowEdgePresets.FrameworkCapsuleShadow,
+                width = size.width,
+                height = size.height,
+                fadeWidthScale = strokeParams.shadowFadeScale * checked,
+                fadeAlphaInScale = strokeParams.shadowFadeIn * checked,
+                fadeAlphaOutScale = strokeParams.shadowFadeOut * checked,
+                density = density,
+            ),
+        )
+        pass.setFloatUniform("u_edge", 1f)
+        pass.setFloatUniform(
+            "u_edgeArray",
+            ShadowEdgeShader.edgeArray(
+                spec = ShadowEdgePresets.FrameworkCapsuleEdge,
+                width = size.width,
+                height = size.height,
+                lineWidth = (strokeParams.edgeWidth * checked).dp.toPx(),
+                lineAlpha = strokeParams.edgeAlpha * checked,
+                lineAngle = strokeParams.edgeAngle * checked,
+                density = density,
+            ),
+        )
+    }
+    splitFrameworkStroke(shadowPass = shaders.shadowPass, edgePass = shaders.edgePass, contentLuminance = contentLuminance)
+    drawRect(shaders.edgePass.asBrush(), blendMode = FrameworkEdgeBlendMode)
+    drawRect(shaders.shadowPass.asBrush(), blendMode = FrameworkShadowBlendMode)
+}
+
+/** `COUIChipTab.dispatchTouchEvent` feeds the [spotlight]; touches are only observed. */
+internal fun Modifier.chipSpotLightInput(spotlight: SpotLightState, scope: CoroutineScope): Modifier = pointerInput(spotlight) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        scope.launch { spotlight.glow(down.position) }
+        while (true) {
+            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+            if (change.changedToUp() || !change.pressed) break
+            scope.launch { spotlight.follow(change.position) }
+        }
+        scope.launch { spotlight.extinguish() }
+    }
+}
 
 @Composable
 private fun isDarkScheme(): Boolean = COUITheme.colorScheme.isDark

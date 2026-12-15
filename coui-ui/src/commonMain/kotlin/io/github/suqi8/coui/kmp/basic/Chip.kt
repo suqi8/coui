@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -32,6 +33,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -44,6 +46,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.takeOrElse
@@ -59,7 +62,14 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop
+import io.github.suqi8.coui.kmp.effect.ShadowEdgeShader
+import io.github.suqi8.coui.kmp.effect.SpotLightState
+import io.github.suqi8.coui.kmp.effect.convertCausticShadowColor
 import io.github.suqi8.coui.kmp.effect.couiPressScale
+import io.github.suqi8.coui.kmp.effect.flatten
+import io.github.suqi8.coui.kmp.effect.frameworkContentLuminance
+import io.github.suqi8.coui.kmp.squircle.SquircleShape
 import io.github.suqi8.coui.kmp.squircle.squircleClip
 import io.github.suqi8.coui.kmp.theme.COUIRoundCorner
 import io.github.suqi8.coui.kmp.theme.COUITheme
@@ -91,6 +101,8 @@ import kotlin.math.roundToInt
  * @param enabled Whether the [Chip] is enabled.
  * @param showRedDot Whether to draw the COUI hint red dot (`COUIChip.setShowRedDot`): a 6dp dot
  *   2dp after the label (or the [count]) and 6dp below the chip's top edge, inside the end padding.
+ * @param materialEffect Whether the chip takes the COUI 17 chip tab material, an extension of
+ *   COUIChip, which has none: see [ChipDefaults.MaterialEffect].
  * @param icon The optional leading icon of the [Chip], laid out in a [ChipDefaults.IconSize] box.
  *   [LocalContentColor] is provided with the current label color so a default [Icon] is tinted
  *   like COUIChip with chipIconApplyTint enabled.
@@ -123,6 +135,7 @@ fun Chip(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     showRedDot: Boolean = false,
+    materialEffect: Boolean = ChipDefaults.MaterialEffect,
     icon: (@Composable () -> Unit)? = null,
     onClose: (() -> Unit)? = null,
     count: String? = null,
@@ -143,6 +156,7 @@ fun Chip(
         modifier = modifier,
         enabled = enabled,
         showRedDot = showRedDot,
+        materialEffect = materialEffect,
         icon = icon,
         onClose = onClose,
         count = count,
@@ -174,6 +188,7 @@ fun Chip(
  * @param modifier The modifier to be applied to the chip.
  * @param enabled Whether the chip is enabled.
  * @param showRedDot Whether to draw the COUI hint red dot after the label, see [Chip].
+ * @param materialEffect Whether the chip takes the chip tab material, see [Chip].
  * @param icon The optional leading icon, laid out in a [ChipDefaults.SuggestionIconSize] box.
  * @param onClose When not `null`, the chip shows the close icon and calls this when it is tapped,
  *   see [Chip].
@@ -194,6 +209,7 @@ fun SuggestionChip(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     showRedDot: Boolean = false,
+    materialEffect: Boolean = ChipDefaults.MaterialEffect,
     icon: (@Composable () -> Unit)? = null,
     onClose: (() -> Unit)? = null,
     count: String? = null,
@@ -214,6 +230,7 @@ fun SuggestionChip(
         modifier = modifier,
         enabled = enabled,
         showRedDot = showRedDot,
+        materialEffect = materialEffect,
         icon = icon,
         onClose = onClose,
         count = count,
@@ -238,6 +255,7 @@ fun SuggestionChip(
  * @param onClick The callback when the chip is clicked.
  * @param modifier The modifier to be applied to the chip.
  * @param enabled Whether the chip is enabled.
+ * @param materialEffect Whether the chip takes the chip tab material, see [Chip].
  * @param colors The [ChipColors] of the chip; only the unselected colors are used.
  * @param interactionSource The [MutableInteractionSource] to be used for the chip.
  * @param icon The icon, laid out in a [ChipDefaults.CollapsableIconSize] box.
@@ -247,6 +265,7 @@ fun IconChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    materialEffect: Boolean = ChipDefaults.MaterialEffect,
     colors: ChipColors = ChipDefaults.chipColors(),
     interactionSource: MutableInteractionSource? = null,
     icon: @Composable () -> Unit,
@@ -259,6 +278,7 @@ fun IconChip(
         modifier = modifier,
         enabled = enabled,
         showRedDot = false,
+        materialEffect = materialEffect,
         icon = icon,
         onClose = null,
         count = null,
@@ -315,6 +335,7 @@ private fun ChipImpl(
     label: String,
     enabled: Boolean,
     showRedDot: Boolean,
+    materialEffect: Boolean,
     icon: (@Composable () -> Unit)?,
     onClose: (() -> Unit)?,
     count: String?,
@@ -368,8 +389,32 @@ private fun ChipImpl(
     val isPressed by interactionSource.collectIsPressedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val pressProgress = rememberChipMaskPress(pressed = isPressed, enabled = enabled)
-    val hoverProgress = rememberChipMaskLayer(active = isHovered, enabled = enabled)
+
+    // The chip tab material (an extension: COUIChip has none). Unselected, the chip is the unselected
+    // chip tab glass: the blurred backdrop when the app provides one, else flattened over the page.
+    // The selected accent fill fades in over it with the edge light, the caustic shadow and the
+    // caustic light. The touch spotlight replaces the press and hover tints, as on a chip tab.
+    val isDark = COUITheme.colorScheme.isDark
+    val pageColor = COUITheme.colorScheme.background
+    val shaders = rememberChipMaterialShaders(materialEffect)
+    val glassSpec = ChipTabDefaults.backdropSpec(isDark, ChipTabMaterialType.Default, 0f)
+    val backdropProvider = if (materialEffect) LocalMaterialBackdrop.current else null
+    val backdropModifier = if (backdropProvider != null) {
+        remember(backdropProvider, glassSpec, cornerRadius) {
+            backdropProvider.materialBackdrop(spec = glassSpec, shape = SquircleShape(cornerRadius, COUIRoundCorner.UnspecifiedWeight))
+        }
+    } else {
+        null
+    }
+    val glassFill = if (materialEffect && backdropProvider == null) glassSpec.flatten(pageColor) else Color.Unspecified
+    val accentFill = if (enabled) colors.selectedContainerColor else colors.selectedDisabledContainerColor
+    val edgeContentLuminance = frameworkContentLuminance(accentFill, pageColor)
+    val spotlight = remember { SpotLightState() }
+    val spotlightScope = rememberCoroutineScope()
+    val masksOn = shaders == null
+
+    val pressProgress = rememberChipMaskPress(pressed = isPressed, enabled = enabled && masksOn)
+    val hoverProgress = rememberChipMaskLayer(active = isHovered, enabled = enabled && masksOn)
     // COUIStrokeDrawable: the focus outline fades on the same spring and is cleared at once when the
     // chip is disabled.
     val focusProgress = rememberChipMaskLayer(active = isFocused, enabled = enabled)
@@ -392,6 +437,22 @@ private fun ChipImpl(
         modifier = modifier
             .couiPressScale(pressed = isPressed, enabled = enabled)
             .widthIn(max = maxWidth)
+            .then(
+                if (materialEffect) {
+                    Modifier.chipMaterialShadow(
+                        shape = RoundedCornerShape(cornerRadius),
+                        cornerRadius = cornerRadius,
+                        isDark = isDark,
+                        pageColor = pageColor,
+                        checked = { checkProgress.value },
+                        // As a material FAB (COUIFABShadowUtils): a coloured control throws light of
+                        // its own hue, convertCausticShadowColor at coui_caustic_shadow_color_alpha.
+                        causticColor = convertCausticShadowColor(accentFill, FloatingActionButtonDefaults.CausticAlpha),
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .drawWithContent {
                 drawContent()
                 val focus = focusProgress.value
@@ -411,7 +472,37 @@ private fun ChipImpl(
                 }
             }
             .squircleClip(cornerRadius = cornerRadius, weight = COUIRoundCorner.UnspecifiedWeight)
+            .then(
+                if (materialEffect) {
+                    // Inside the clip's layer: the edge light blends into the fill beneath it.
+                    Modifier
+                        .then(backdropModifier ?: Modifier)
+                        .drawWithContent {
+                            val checked = checkProgress.value.coerceIn(0f, 1f)
+                            if (shaders != null) drawChipSpotLight(shaders, spotlight, isDark)
+                            if (glassFill.isSpecified) drawRect(glassFill)
+                            if (checked > 0f) drawRect(accentFill.copy(alpha = accentFill.alpha * checked))
+                            val hover = hoverProgress.value.coerceIn(0f, 1f)
+                            if (hover > 0f) drawRect(hoverTint, alpha = hover)
+                            val press = pressProgress.value.coerceIn(0f, 1f)
+                            if (press > 0f) drawRect(pressTint, alpha = press)
+                            if (shaders != null) {
+                                val radius = minOf(cornerRadius.toPx(), size.minDimension / 2f)
+                                // ShadowEdgeShader weight: 1 for a capsule, 2 for a rounded rect.
+                                val weight = if (radius >= size.minDimension / 2f) 1f else 2f
+                                val commonArray = ShadowEdgeShader.commonArray(size.width, size.height, radius, weight)
+                                // The accent fill takes the edge light of a material FAB's fill.
+                                drawChipEdgeLight(shaders, commonArray, checked, isDark, edgeContentLuminance, fabStrokeParams(isDark, enabled))
+                            }
+                            drawContent()
+                        }
+                        .then(if (shaders != null && enabled) Modifier.chipSpotLightInput(spotlight, spotlightScope) else Modifier)
+                } else {
+                    Modifier
+                },
+            )
             .drawBehind {
+                if (materialEffect) return@drawBehind
                 // COUIChipDrawable.drawChipBackground, then the hover and press layers of drawStateEffects.
                 var fill = chipTint(
                     unchecked = colors.containerColor,
@@ -712,6 +803,16 @@ private val ChipRedDotOffsetVertical = 6.dp
 
 /** Contains default values used by [Chip]. */
 object ChipDefaults {
+    /**
+     * Whether chips take the COUI 17 chip tab material by default. An extension: COUIChip has no
+     * material, but chips sit next to chip tabs and match them with it on. Unselected, a chip is the
+     * chip tab glass (the backdrop blur with a [io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop],
+     * else the material flattened over the page); selected, it keeps its accent fill and gains the
+     * chip tab edge light, caustic shadow and caustic light. The touch spotlight replaces the press
+     * and hover tints. Without runtime shaders only the glass and the shadow remain.
+     */
+    const val MaterialEffect: Boolean = true
+
     /** The minimum width of a chip (COUI coui_chip_default_min_width). */
     val MinWidth = 52.dp
 
