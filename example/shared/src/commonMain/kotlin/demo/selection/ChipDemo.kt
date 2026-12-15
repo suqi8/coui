@@ -42,7 +42,6 @@ import io.github.suqi8.coui.kmp.preference.SwitchPreference
 import io.github.suqi8.coui.kmp.shared.generated.resources.Res
 import io.github.suqi8.coui.kmp.shared.generated.resources.common_enabled
 import io.github.suqi8.coui.kmp.shared.generated.resources.common_long_text
-import io.github.suqi8.coui.kmp.shared.generated.resources.common_material
 import io.github.suqi8.coui.kmp.shared.generated.resources.common_search
 import io.github.suqi8.coui.kmp.shared.generated.resources.common_selected
 import io.github.suqi8.coui.kmp.shared.generated.resources.common_show_icon
@@ -108,7 +107,6 @@ private fun LazyListScope.chipPage() {
         var closable by rememberSaveable { mutableStateOf(false) }
         var visible by rememberSaveable { mutableStateOf(true) }
         var enabled by rememberSaveable { mutableStateOf(true) }
-        var material by rememberSaveable { mutableStateOf(true) }
 
         PlaygroundPreview {
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -127,7 +125,6 @@ private fun LazyListScope.chipPage() {
                             null
                         },
                         enabled = enabled,
-                        materialEffect = material,
                     )
                 }
             }
@@ -204,13 +201,6 @@ private fun LazyListScope.chipPage() {
                     title = stringResource(Res.string.common_enabled),
                 )
             }
-            item {
-                SwitchPreference(
-                    checked = material,
-                    onCheckedChange = { material = it },
-                    title = stringResource(Res.string.common_material),
-                )
-            }
         }
     }
     variant(key = "filter", title = Res.string.demo_chip_variant_filter) {
@@ -241,7 +231,6 @@ private fun ChipPreview(
     showRedDot: Boolean,
     onClose: (() -> Unit)?,
     enabled: Boolean,
-    materialEffect: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val icon: (@Composable () -> Unit)? = if (showIcon) {
@@ -257,7 +246,6 @@ private fun ChipPreview(
             modifier = modifier,
             enabled = enabled,
             showRedDot = showRedDot,
-            materialEffect = materialEffect,
             icon = icon,
             onClose = onClose,
             count = count,
@@ -269,7 +257,6 @@ private fun ChipPreview(
             modifier = modifier,
             enabled = enabled,
             showRedDot = showRedDot,
-            materialEffect = materialEffect,
             icon = icon,
             onClose = onClose,
             count = count,
@@ -279,7 +266,6 @@ private fun ChipPreview(
             onClick = {},
             modifier = modifier,
             enabled = enabled,
-            materialEffect = materialEffect,
         ) {
             Icon(
                 imageVector = COUIIcons.Basic.Search,
