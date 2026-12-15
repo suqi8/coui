@@ -52,6 +52,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -67,11 +68,14 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.zIndex
 import io.github.suqi8.coui.kmp.effect.OplusShadowLevel
+import io.github.suqi8.coui.kmp.effect.OplusShadowReach
 import io.github.suqi8.coui.kmp.effect.oplusShadow
 import io.github.suqi8.coui.kmp.icon.COUIIcons
 import io.github.suqi8.coui.kmp.icon.basic.Close
@@ -295,16 +299,22 @@ fun SnackbarHost(
     canSwipeToDismiss: Boolean = true,
     content: @Composable (SnackbarData) -> Unit = { Snackbar(it) },
 ) {
+    val density = LocalDensity.current
+    val shadowReach = remember(density) { snackbarShadowReach(density) }
     Box(modifier = modifier, contentAlignment = Alignment.BottomCenter) {
         LazyColumn(
+            // The lazy list clips its children to its own bounds along the scroll axis: it reaches
+            // past the host's bottom by the shadow's reach below the bar, padded back so the bar
+            // does not move, and pads its top by the reach above the topmost bar.
+            modifier = Modifier.extendBottom(shadowReach.bottom),
             reverseLayout = true,
             verticalArrangement = Arrangement.Top,
             horizontalAlignment = Alignment.CenterHorizontally,
             // 28dp + the 4dp item padding = 32dp bottom offset (COUI coui_snack_bar_margin_bottom).
-            // The lazy list clips its children to its own bounds along the scroll axis, so the top
-            // padding keeps room for the shadow above the topmost snack bar. The list grows upwards
-            // from its bottom anchor, so the snack bar itself does not move.
-            contentPadding = PaddingValues(top = SnackbarHostShadowClearance, bottom = 28.dp),
+            contentPadding = PaddingValues(
+                top = (shadowReach.top - SnackbarItemVerticalMargin).coerceAtLeast(0.dp),
+                bottom = 28.dp + shadowReach.bottom,
+            ),
         ) {
             itemsIndexed(state.currentSnackbars, key = { _, entry -> entry.id }) { index, entry ->
                 val visibleState = remember { MutableTransitionState(false) }
@@ -412,7 +422,9 @@ fun SnackbarHost(
                         .then(swipeModifier)
                         .graphicsLayer { translationX = swipeOffset.value }
                         .zIndex((state.currentSnackbars.size - index).toFloat())
-                        .then(if (entry.visible) Modifier.animateItem() else Modifier)
+                        // Placement only: the item's own fade renders offscreen at the item bounds,
+                        // which would cut the shadow off; the fade below grows its layer instead.
+                        .then(if (entry.visible) Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null) else Modifier)
                         // The fade renders offscreen at the layer bounds: grow them so the shadow
                         // is not cut off while the snack bar shows or dismisses.
                         .layerOverflowOuter(SnackbarShadowOverflow),
@@ -760,23 +772,16 @@ private val SnackbarVerticalActionBottomMargin = 9.dp
 /** The vertical margin around each snack bar inside [SnackbarHost]. */
 private val SnackbarItemVerticalMargin = 4.dp
 
-/** The blur radius of the snack bar shadow (COUI coui_snack_bar_shadow_size). */
-private val SnackbarShadowRadius = 26.dp
+/** How far a snack bar's [OplusShadowLevel.Level3B] shadow reaches above and below the bar. */
+internal fun snackbarShadowReach(density: Density): OplusShadowReach =
+    OplusShadowLevel.Level3B.verticalReach(density, casterHeight = 120.dp)
 
-/** The downward offset of the snack bar shadow. */
-private val SnackbarShadowOffsetY = 4.dp
-
-/**
- * How far the blurred shadow visibly reaches past the snack bar outline: a blur radius r maps to a
- * Gaussian sigma of about 0.58r, and the shadow fades out at about two sigmas.
- */
-private val SnackbarShadowExtent = SnackbarShadowRadius * 1.16f
-
-/**
- * The extra space above the topmost snack bar that keeps its shadow inside [SnackbarHost]'s
- * clipped lazy list: the shadow extent above the outline minus the item margin already there.
- */
-internal val SnackbarHostShadowClearance = SnackbarShadowExtent - SnackbarShadowOffsetY - SnackbarItemVerticalMargin
+/** Lays the node out [extra] taller than its constraints allow, reaching past its bottom edge. */
+private fun Modifier.extendBottom(extra: Dp): Modifier = layout { measurable, constraints ->
+    val px = extra.roundToPx()
+    val placeable = measurable.measure(constraints.offset(vertical = px))
+    layout(placeable.width, (placeable.height - px).coerceAtLeast(0)) { placeable.place(0, 0) }
+}
 
 /** How far the snack bar shadow reaches past the outline, kept inside the show / dismiss layer. */
 private val SnackbarShadowOverflow = OplusShadowLevel.Level3B.layerOverflow()

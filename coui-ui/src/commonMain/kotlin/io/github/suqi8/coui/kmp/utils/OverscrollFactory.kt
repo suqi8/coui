@@ -370,10 +370,12 @@ private class COUIOverscrollEffectNode(
         updateScrollRange()
         val placeable = measurable.measure(constraints)
         return layout(placeable.width, placeable.height) {
+            // No clip here: the scroll container this effect sits in already clips its scroll axis
+            // (clipScrollableContainer) and leaves 30dp across it for shadows, which a clip to
+            // these bounds would cut off.
             placeable.placeWithLayer(0, 0) {
                 translationX = round(effect.offsetX)
                 translationY = round(effect.offsetY)
-                clip = true
             }
         }
     }

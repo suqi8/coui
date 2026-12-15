@@ -107,6 +107,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import io.github.suqi8.coui.kmp.effect.OplusShadowLevel
 import io.github.suqi8.coui.kmp.effect.oplusShadow
+import io.github.suqi8.coui.kmp.utils.graphicsLayerWithOverflow
 import io.github.suqi8.coui.kmp.squircle.SquircleShape
 import io.github.suqi8.coui.kmp.squircle.addSquircleRect
 import io.github.suqi8.coui.kmp.squircle.isSquircleEnabled
@@ -214,6 +215,9 @@ internal class TooltipLayoutState(density: Float) {
     var metrics: TooltipMetrics = TooltipMetrics.of(density, 13f, 13f, 13f, 13f)
     var fallbackSide: TooltipSide? = null
     var anchorContainer: TooltipAnchorContainer? = null
+
+    /** The transparent margin around the bubble window in the popup, in pixels, see [tooltipShadowRoom]. */
+    var windowMargin: Int = 0
     private val density = density
 
     /** `WindowSpacingControlHelper.getAnchorViewTypeEnum` + `getAnchorViewSpacing` for [anchor]. */
@@ -310,11 +314,17 @@ private class CouiTooltipPositionProvider(private val layoutState: TooltipLayout
         if (layoutState.anchorBounds != anchorBounds) layoutState.anchorBounds = anchorBounds
         if (layoutState.viewport != windowSize) layoutState.viewport = windowSize
         val requested = layoutState.fallbackSide ?: layoutState.position.toTooltipSide(layoutDirection)
+        // The popup holds the bubble window inside a transparent margin: place the window itself.
+        val margin = layoutState.windowMargin
+        val bubbleWindowSize = IntSize(
+            width = (popupContentSize.width - 2 * margin).coerceAtLeast(0),
+            height = (popupContentSize.height - 2 * margin).coerceAtLeast(0),
+        )
         val placement = calculateTooltipPlacement(
             spacing = layoutState.anchorSpacing(anchorBounds),
             anchor = anchorBounds,
             viewport = windowSize,
-            windowSize = popupContentSize,
+            windowSize = bubbleWindowSize,
             requested = requested,
             metrics = layoutState.metrics,
             showArrow = layoutState.showArrow,
@@ -323,7 +333,7 @@ private class CouiTooltipPositionProvider(private val layoutState: TooltipLayout
             layoutDirection = layoutDirection,
         )
         if (layoutState.placement != placement) layoutState.placement = placement
-        return placement.position
+        return placement.position - IntOffset(margin, margin)
     }
 }
 
@@ -518,6 +528,8 @@ fun TooltipBox(
     layoutState.showArrow = showArrow
     layoutState.arrowFollowsOffset = arrowFollowsOffset
     layoutState.offset = with(density) { IntOffset(offset.x.roundToPx(), offset.y.roundToPx()) }
+    val shadowRoom = remember(density) { tooltipShadowRoom(density) }
+    layoutState.windowMargin = with(density) { shadowRoom.windowMargin.roundToPx() }
 
     var anchorCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val scope = remember(placement, layoutState, state) {
@@ -527,7 +539,13 @@ fun TooltipBox(
 
     TooltipBoxImpl(
         positionProvider = positionProvider,
-        tooltip = { TooltipAnimatedContent(state = state, layoutState = layoutState) { scope.tooltip() } },
+        tooltip = {
+            Box(modifier = Modifier.padding(shadowRoom.windowMargin)) {
+                TooltipAnimatedContent(state = state, layoutState = layoutState, shadowOverflow = shadowRoom.overflow) {
+                    scope.tooltip()
+                }
+            }
+        },
         state = state,
         modifier = modifier.onGloballyPositioned { coordinates ->
             anchorCoordinates = coordinates
@@ -567,6 +585,7 @@ private fun LayoutCoordinates.isVisibleInWindow(): Boolean {
 private fun TooltipAnimatedContent(
     state: TooltipState,
     layoutState: TooltipLayoutState,
+    shadowOverflow: Dp,
     content: @Composable () -> Unit,
 ) {
     val impl = state as? TooltipStateImpl
@@ -607,7 +626,8 @@ private fun TooltipAnimatedContent(
     }
     Box(
         modifier = Modifier
-            .graphicsLayer {
+            // The fade renders the window offscreen; the layer reaches past it to keep the shadow.
+            .graphicsLayerWithOverflow(shadowOverflow) {
                 scaleX = scale.value
                 scaleY = scale.value
                 this.alpha = alpha.value.coerceIn(0f, 1f)
@@ -895,6 +915,30 @@ fun TooltipScope.TooltipBubble(
 
 /** The [TooltipBubble] subcompositions: the first measure, the side fallback and the shrunk window. */
 private enum class TooltipBubbleSlot { Main, Fallback, Shrunk }
+
+/**
+ * The room the bubble's [OplusShadowLevel.Level4] shadow needs past the bubble window: [overflow]
+ * past the window's own inset, of which the popup's transparent [windowMargin] provides what the
+ * popup window does not.
+ */
+@Immutable
+internal data class TooltipShadowRoom(val overflow: Dp, val windowMargin: Dp)
+
+/**
+ * `COUIToolTips` sets the popup's elevation to `support_shadow_size_level_four` (24dp), so the
+ * window surface reaches twice that past the window (`ViewRootImpl` surface insets) and the panel
+ * shadow is drawn there. A Compose popup's surface reaches only [ComposePopupSurfaceRoom] past it,
+ * so the popup holds the bubble window inside a transparent margin for the rest of the shadow's
+ * visible reach past the window inset (13dp at the least).
+ */
+internal fun tooltipShadowRoom(density: Density): TooltipShadowRoom {
+    val reach = OplusShadowLevel.Level4.visibleReach(density, casterSize = TooltipDefaults.MaxWidth)
+    val overflow = (reach - TooltipDefaults.windowInset(TooltipStyle.Default).height).coerceAtLeast(0.dp)
+    return TooltipShadowRoom(overflow = overflow, windowMargin = (overflow - ComposePopupSurfaceRoom).coerceAtLeast(0.dp))
+}
+
+/** How far an Android Compose popup's surface reaches past its window: twice its 8dp elevation. */
+private val ComposePopupSurfaceRoom = 16.dp
 
 /** One [TooltipBubble] subcomposition; a measure-only [probe] keeps out of the semantics tree. */
 @Composable

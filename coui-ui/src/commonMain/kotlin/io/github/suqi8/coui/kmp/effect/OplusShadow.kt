@@ -17,13 +17,16 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.suqi8.coui.kmp.shader.RuntimeShader
 import io.github.suqi8.coui.kmp.shader.asBrush
 import io.github.suqi8.coui.kmp.shader.isRuntimeShaderSupported
+import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sqrt
 
 /**
  * The parameters `com.coui.appcompat.uiutil.ShadowUtils` hands `View.setElevation` and
@@ -45,6 +48,10 @@ internal class OplusShadowParams(
     val lightRadius: Dp,
 )
 
+/** How far a shadow reaches past its caster above ([top]) and below ([bottom]). */
+@Immutable
+internal data class OplusShadowReach(val top: Dp, val bottom: Dp)
+
 /**
  * A COUI shadow level with its [light] and [dark] (`values-night`) parameters.
  */
@@ -59,6 +66,44 @@ internal class OplusShadowLevel(val light: OplusShadowParams, val dark: OplusSha
      * the outer edge.
      */
     fun layerOverflow(): Dp = max(reach(light).value, reach(dark).value).dp
+
+    /**
+     * How far the shadow reaches above and below a caster up to [casterHeight] tall, in either
+     * scheme, at [density]: what a clipping parent must leave free for it.
+     */
+    fun verticalReach(density: Density, casterHeight: Dp = 200.dp): OplusShadowReach {
+        var above = 0f
+        var below = 0f
+        for (p in arrayOf(light, dark)) with(density) {
+            val z = p.elevation.toPx()
+            val lightZ = (if (p.lightZ > 0.dp) p.lightZ else OplusShadowShader.SystemLightZ).toPx()
+            val radius = (if (p.lightRadius > 0.dp) p.lightRadius else OplusShadowShader.SystemLightRadius).toPx()
+            val g = oplusShadowGeometry(casterHeight.toPx(), casterHeight.toPx(), 0f, z, p.lightY.toPx(), lightZ, radius)
+            above = max(above, max(g.ambientInset, -g.spotTop))
+            below = max(below, max(g.ambientInset, g.spotBottom - casterHeight.toPx()))
+        }
+        return with(density) { OplusShadowReach(above.toDp(), below.toDp()) }
+    }
+
+    /**
+     * How far the shadow visibly reaches past a [casterSize] square caster on its farthest side, in
+     * either scheme, at [density]: past it neither the ambient nor the spot layer darkens a pixel by
+     * half a step of 8-bit colour. The ambient layer of most levels never gets that dark.
+     */
+    fun visibleReach(density: Density, casterSize: Dp = 200.dp): Dp {
+        var reach = 0f
+        for (p in arrayOf(light, dark)) with(density) {
+            val size = casterSize.toPx()
+            val lightZ = (if (p.lightZ > 0.dp) p.lightZ else OplusShadowShader.SystemLightZ).toPx()
+            val radius = (if (p.lightRadius > 0.dp) p.lightRadius else OplusShadowShader.SystemLightRadius).toPx()
+            val g = oplusShadowGeometry(size, size, 0f, p.elevation.toPx(), p.lightY.toPx(), lightZ, radius)
+            val ambientAlpha = p.colorAlpha * OplusShadowShader.AMBIENT_ALPHA
+            reach = max(reach, visibleOutset(g.ambientInset, g.ambientBlur, g.ambientUmbra, ambientAlpha))
+            val spotOuter = max(max(-g.spotTop, g.spotBottom - size), max(-g.spotLeft, g.spotRight - size))
+            reach = max(reach, visibleOutset(spotOuter, g.spotBlur, g.spotUmbra, p.colorAlpha))
+        }
+        return with(density) { reach.toDp() }
+    }
 
     private fun reach(p: OplusShadowParams): Dp {
         val z = p.elevation.value
@@ -311,6 +356,27 @@ internal fun oplusShadowGeometry(
         spotUmbra = spotUmbra,
     )
 }
+
+/**
+ * How far past the caster a shadow layer of [alpha] still darkens a pixel by [VISIBLE_ALPHA]: its
+ * rrect reaches [outer] past the caster and fades in over [blur] (the `ShadowRRectOp` falloff),
+ * capped at [umbra]. 0 when the layer never gets that dark.
+ */
+private fun visibleOutset(outer: Float, blur: Float, umbra: Float, alpha: Float): Float {
+    if (outer <= 0f || blur <= 0f || alpha <= 0f) return 0f
+    // alpha * (exp(-4 (1 - x)^2) - 0.018) = VISIBLE_ALPHA, solved for the depth x * blur.
+    val target = VISIBLE_ALPHA / alpha + FALLOFF_BIAS
+    if (target >= 1f) return 0f
+    val depth = (1f - sqrt(-ln(target) / 4f)) * blur
+    if (depth > umbra) return 0f
+    return max(outer - depth, 0f)
+}
+
+/** Half a step of 8-bit colour, the faintest darkening that survives rounding. */
+private const val VISIBLE_ALPHA = 0.5f / 255f
+
+/** `ShadowRRectOp`'s falloff bias, `exp(-4 (1 - x)^2) - 0.018`. */
+private const val FALLOFF_BIAS = 0.018f
 
 // SkDrawShadowMetrics.
 private const val AMBIENT_HEIGHT_FACTOR = 1f / 128f
