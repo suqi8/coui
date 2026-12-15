@@ -796,6 +796,8 @@ fun InputField(
 
     // A non-instant SearchBar's functional button, shown inside the capsule while expanded.
     val innerAction = LocalSearchBarInnerAction.current
+    // A settings home search (TopAppBar searchState) hides the shadow while the capsule rests.
+    val shadowProgress = LocalSearchBarShadowProgress.current
 
     val actualLeadingIcon = leadingIcon ?: {
         // coui_search_view_icon: a 20dp glyph in couiColorSecondNeutral, swapped for
@@ -1050,6 +1052,7 @@ fun InputField(
                                 // showInToolBar / hideInToolBar keep the capsule still under a finger
                                 // until the icon expansion has settled.
                                 touchMotionSuppressed = { innerButtonPressed || iconExpand?.touchMotionEnabled?.invoke() == false },
+                                shadowProgress = shadowProgress ?: { 1f },
                             )
                         } else {
                             Modifier.background(
@@ -1696,6 +1699,7 @@ fun CancelButton(
     val iconExpand = LocalSearchBarIconExpand.current
     val stateAnimating = LocalSearchBarStateAnimating.current
     val inCapsule = LocalSearchBarActionInCapsule.current
+    val shadowProgress = LocalSearchBarShadowProgress.current
     // coui_search_function_button_text_color: couiColorLabelPrimary, disabled couiColorLabelTertiary.
     val labelColor = if (enabled) colors.cancelTextColor else colors.disabledCancelTextColor
     // SearchBarFunctionButton: a smooth round rect at half the height with weight 1.0.
@@ -1725,6 +1729,7 @@ fun CancelButton(
                         touchMotionSuppressed = {
                             iconExpand?.touchMotionEnabled?.invoke() == false || stateAnimating?.invoke() == true
                         },
+                        shadowProgress = shadowProgress ?: { 1f },
                     )
                 } else {
                     Modifier.background(color = colors.backgroundColor, shape = capsuleShape)

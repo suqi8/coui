@@ -12,12 +12,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import io.github.suqi8.coui.kmp.effect.TouchMotion
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlin.math.max
 
 /**
  * The search transition of a [TopAppBar] whose bottom content is a search bar, after the COUI 17
@@ -171,6 +173,28 @@ fun rememberTopAppBarSearchState(active: Boolean): TopAppBarSearchState {
     }
     return state
 }
+
+/**
+ * The shadow progress a [TopAppBar] with a [TopAppBarSearchState] hands the material of the search
+ * bar in its bottom content; `null` (no search state) leaves the shadow on.
+ */
+internal val LocalSearchBarShadowProgress = staticCompositionLocalOf<(() -> Float)?> { null }
+
+/**
+ * The settings home search bar's shadow (`HomepageImpl` with `COUISearchBar.setNoShadowInNormalState`):
+ * none while it rests in the page; while the search enters or leaves, only over the last fifth of
+ * [searchProgress] (`remapShadowProgress`), full once it is active; and once the bar has scrolled
+ * more than halfway up ([collapsedFraction] above 0.5) it follows the collapse fraction
+ * (`onOffsetChanged` -> `updateDropShadow(scrollFraction)`).
+ */
+internal fun topAppBarSearchShadowProgress(searchProgress: Float, collapsedFraction: Float): Float {
+    val search = if (searchProgress <= SEARCH_SHADOW_FADE_START) 0f else (searchProgress - SEARCH_SHADOW_FADE_START) / (1f - SEARCH_SHADOW_FADE_START)
+    val scroll = if (collapsedFraction > 0.5f) collapsedFraction else 0f
+    return max(search, scroll).coerceIn(0f, 1f)
+}
+
+/** `COUISearchBar.CONTENT_SHADOW_FADE_START`: the search progress the shadow starts fading in at. */
+private const val SEARCH_SHADOW_FADE_START = 0.8f
 
 /** Contains default values used by [TopAppBarSearchState]. */
 object TopAppBarSearchDefaults {

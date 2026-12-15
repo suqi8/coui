@@ -1263,7 +1263,14 @@ private fun TopAppBarLayout(
                 }
             }
             Box(Modifier.layoutId("bottomContent")) {
-                bottomContent()
+                if (searchState != null) {
+                    val shadowProgress = remember(searchState, dividerFraction) {
+                        { topAppBarSearchShadowProgress(searchState.progress, dividerFraction()) }
+                    }
+                    CompositionLocalProvider(LocalSearchBarShadowProgress provides shadowProgress, content = bottomContent)
+                } else {
+                    bottomContent()
+                }
             }
         },
         modifier = modifier

@@ -94,6 +94,9 @@ object COUIMaterialEffect {
      * @param touchMotionSuppressed When non-null, read once the touch down has passed every handler;
      *   a gesture for which it returns `true` never starts the touch motion. `null` keeps the
      *   existing behaviour.
+     * @param shadowProgress Read while drawing: scales the shadow's elevation and the caustic
+     *   light's alpha, as `setElevationToView(view, SHADOW_CAUSTIC_UPPER, progress)` and the
+     *   progress-scaled caustic colour do (`COUISearchBar.setCausticShadow`).
      */
     @Composable
     fun Modifier.materialPanel(
@@ -103,6 +106,7 @@ object COUIMaterialEffect {
         motionEnabled: Boolean = true,
         spotLightSuppressed: () -> Boolean = { false },
         touchMotionSuppressed: (() -> Boolean)? = null,
+        shadowProgress: () -> Float = { 1f },
     ): Modifier {
         if (!enabled) return this
         val currentSpotLightSuppressed by rememberUpdatedState(spotLightSuppressed)
@@ -149,7 +153,7 @@ object COUIMaterialEffect {
             )
             // ToolbarMaterialEffectDelegate.setElevationToView(view, SHADOW_CAUSTIC_UPPER): the
             // view shadow, drawn outside the panel only.
-            .oplusShadow(OplusShadowLevel.CausticUpper, shape, cornerRadius, isDark)
+            .oplusShadow(OplusShadowLevel.CausticUpper, shape, cornerRadius, isDark, elevationScale = shadowProgress)
             // ToolbarMaterialEffectDelegate: the caustic light (level 2, coui_caustic_color_1).
             .then(
                 if (shaders != null) {
@@ -158,6 +162,7 @@ object COUIMaterialEffect {
                         color = causticColor1(isDark),
                         cornerRadius = cornerRadius,
                         pageLuminance = causticLuminance(COUITheme.colorScheme.backgroundWithCard),
+                        alphaScale = shadowProgress,
                     )
                 } else {
                     Modifier
