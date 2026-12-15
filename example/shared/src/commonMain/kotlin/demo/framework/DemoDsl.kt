@@ -11,10 +11,8 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import io.github.suqi8.coui.kmp.basic.Card
-import io.github.suqi8.coui.kmp.basic.CardDefaults
 import io.github.suqi8.coui.kmp.basic.CardListGroup
 import io.github.suqi8.coui.kmp.basic.CardListGroupScope
 import io.github.suqi8.coui.kmp.basic.SnackbarHostState
@@ -157,12 +155,12 @@ fun DemoSection(
 ) {
     Column(modifier = modifier.padding(bottom = 16.dp)) {
         PreferenceCategory(title = title)
-        // One call site for the slot: without the card the content sits on the page background.
-        Card(
-            modifier = if (inCard) Modifier.padding(horizontal = 16.dp) else Modifier,
-            cornerRadius = if (inCard) CardDefaults.CornerRadius else 0.dp,
-            colors = if (inCard) CardDefaults.defaultColors() else CardDefaults.defaultColors(color = Color.Transparent),
-            content = content,
-        )
+        if (inCard) {
+            Card(modifier = Modifier.padding(horizontal = 16.dp), content = content)
+        } else {
+            // On the page background, unclipped: a card clips its content, which cut off the
+            // shadows of the chips, buttons and bars shown here.
+            Column(content = content)
+        }
     }
 }

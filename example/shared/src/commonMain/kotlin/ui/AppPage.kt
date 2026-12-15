@@ -123,7 +123,8 @@ fun Modifier.appPageScroll(scope: AppPageContentScope): Modifier {
  * @param subtitle The top bar subtitle.
  * @param onBack Shows a back button that calls this; hidden inside the wide-screen detail pane.
  * @param navigationIconModifier The modifier for the back button.
- * @param topBarStyle The top bar layout.
+ * @param topBarStyle The top bar layout; `null` gives a pushed page (one with [onBack]) the small,
+ *   non-collapsing bar and a main tab the large collapsing one.
  * @param showTopBar Whether the top bar is shown at all.
  * @param titleColor The title colour; [Color.Unspecified] keeps the theme's.
  * @param actions The top bar actions.
@@ -145,7 +146,7 @@ fun AppPageScaffold(
     navigationIconModifier: Modifier = Modifier,
     subtitle: String = "",
     onBack: (() -> Unit)? = null,
-    topBarStyle: AppPageTopBarStyle = AppPageTopBarStyle.Large,
+    topBarStyle: AppPageTopBarStyle? = null,
     showTopBar: Boolean = true,
     titleColor: Color = Color.Unspecified,
     actions: @Composable RowScope.() -> Unit = {},
@@ -175,7 +176,7 @@ fun AppPageScaffold(
                         subtitle = subtitle,
                         onBack = onBack,
                         navigationIconModifier = navigationIconModifier,
-                        style = topBarStyle,
+                        style = topBarStyle ?: if (onBack != null) AppPageTopBarStyle.Small else AppPageTopBarStyle.Large,
                         scrollBehavior = scrollBehavior,
                         backdrop = backdrop,
                         titleColor = titleColor,
@@ -237,7 +238,8 @@ fun AppPageScaffold(
  * @param modifier The modifier for the scaffold.
  * @param subtitle The top bar subtitle.
  * @param onBack Shows a back button that calls this.
- * @param topBarStyle The top bar layout.
+ * @param topBarStyle The top bar layout; `null` gives a pushed page (one with [onBack]) the small,
+ *   non-collapsing bar and a main tab the large collapsing one.
  * @param actions The top bar actions.
  * @param topBarBottomContent Content docked below the top bar title.
  * @param snackbarHostState Shows a snackbar host for this state.
@@ -250,7 +252,7 @@ fun AppPage(
     modifier: Modifier = Modifier,
     subtitle: String = "",
     onBack: (() -> Unit)? = null,
-    topBarStyle: AppPageTopBarStyle = AppPageTopBarStyle.Large,
+    topBarStyle: AppPageTopBarStyle? = null,
     actions: @Composable RowScope.() -> Unit = {},
     topBarBottomContent: @Composable () -> Unit = {},
     snackbarHostState: SnackbarHostState? = null,

@@ -30,6 +30,8 @@ import io.github.suqi8.coui.kmp.preference.SliderPreference
 import io.github.suqi8.coui.kmp.preference.SwitchPreference
 import io.github.suqi8.coui.kmp.shared.generated.resources.Res
 import io.github.suqi8.coui.kmp.shared.generated.resources.common_count
+import io.github.suqi8.coui.kmp.shared.generated.resources.common_enabled
+import io.github.suqi8.coui.kmp.shared.generated.resources.common_material
 import io.github.suqi8.coui.kmp.shared.generated.resources.common_selected_value
 import io.github.suqi8.coui.kmp.shared.generated.resources.demo_chip_group_about_phone
 import io.github.suqi8.coui.kmp.shared.generated.resources.demo_chip_group_accessibility
@@ -120,6 +122,8 @@ private fun LazyListScope.chipGroupPage() {
         var collapsable by rememberSaveable { mutableStateOf(true) }
         var collapsedRows by rememberSaveable { mutableIntStateOf(2) }
         var animationsEnabled by rememberSaveable { mutableStateOf(true) }
+        var material by rememberSaveable { mutableStateOf(true) }
+        var enabled by rememberSaveable { mutableStateOf(true) }
         // A new state whenever the selection rules change, as rememberChipGroupState keys on them.
         val state = rememberChipGroupState(
             singleSelection = singleSelection,
@@ -139,6 +143,8 @@ private fun LazyListScope.chipGroupPage() {
                 collapsable = collapsable,
                 collapsedMaxRows = collapsedRows,
                 animationsEnabled = animationsEnabled,
+                materialEffect = material,
+                enabled = enabled,
             )
             val selected = state.selectedIndices.filter { it < count }.sorted()
             ValueCaption(
@@ -214,6 +220,20 @@ private fun LazyListScope.chipGroupPage() {
                     title = stringResource(Res.string.demo_page_indicator_animated),
                 )
             }
+            item {
+                SwitchPreference(
+                    checked = material,
+                    onCheckedChange = { material = it },
+                    title = stringResource(Res.string.common_material),
+                )
+            }
+            item {
+                SwitchPreference(
+                    checked = enabled,
+                    onCheckedChange = { enabled = it },
+                    title = stringResource(Res.string.common_enabled),
+                )
+            }
         }
     }
     variant(key = "singleSelect", title = Res.string.demo_chip_group_variant_single_select) {
@@ -255,6 +275,8 @@ private fun LabeledChipGroup(
     collapsable: Boolean = false,
     collapsedMaxRows: Int = 3,
     animationsEnabled: Boolean = true,
+    materialEffect: Boolean = true,
+    enabled: Boolean = true,
 ) {
     ChipGroup(
         modifier = modifier,
@@ -263,12 +285,15 @@ private fun LabeledChipGroup(
         collapsable = collapsable,
         collapsedMaxRows = collapsedMaxRows,
         animationsEnabled = animationsEnabled,
+        materialEffect = materialEffect,
     ) {
         labels.forEachIndexed { index, label ->
             Chip(
                 selected = state.isSelected(index),
                 onClick = { state.toggle(index) },
                 label = stringResource(label),
+                enabled = enabled,
+                materialEffect = materialEffect,
             )
         }
     }
