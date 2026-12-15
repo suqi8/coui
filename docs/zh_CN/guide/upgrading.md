@@ -1,5 +1,33 @@
 # 升级指南
 
+## 2.1.0 → 2.2.0
+
+2.2.0 在 ColorOS 17 真机上校准了 COUI 17，并按 ColorOS 源码重新实现了阴影与材质。没有移除公开 API；下面这些变化会影响外观或行为。
+
+### 文字、深色风格与材质
+
+- Android 上文字通过 `COUITheme.fontFamily` 使用系统字体，字重与 ColorOS 一致，主题商店字体也会生效。其他平台保持默认字体。
+- 深色模式跟随 ColorOS 的深色风格（增强 / 适中 / 柔和），页面与卡片背景会相应提亮。可用 `ThemeController(darkStyle = DarkStyle.…)` 固定一种；`null` 跟随系统。
+- 材质描边、悬浮栏 / 工具栏 / 顶栏按钮 / 搜索栏 / ChipTab / 悬浮按钮下的焦散光，以及所有视图阴影，现在都按 libhwui 的画法绘制。阴影可能比原来的投影伸得更远：悬浮内容周围要留出空间，或去掉父容器的裁剪。
+- 悬浮导航栏、附属栏和工具栏的 `shadowElevation` 是缩放 COUI 阴影等级的高度（24dp 即该等级本身），不再是模糊半径。
+
+### Chip
+
+`Chip`、`SuggestionChip`、`IconChip` 和 `ChipGroup` 新增 `materialEffect`，跟随 `LocalCOUIMaterialEffectEnabled`，因此默认开启：Chip 使用 `ChipTab` 的材质。这是对 COUIChip 的扩展。想保持 2.1.0 的样子，传 `materialEffect = false`：
+
+```kotlin
+Chip(selected = selected, onClick = { selected = !selected }, label = "推荐", materialEffect = false)
+```
+
+### 其他行为变化
+
+- 滚动容器不再在交叉方向上裁剪内容，横向滚动行（或纵向列表）里条目的阴影不会被切掉。以前在交叉方向溢出而被隐藏的内容，现在最多会露出容器外 30dp。
+- `FloatingNavigationBar` 位于系统导航栏上方 8dp（`FloatingNavigationBarDefaults.bottomInsets()`），条目新增 `selectedIcon`。
+- 通过 `searchState` 联动的 `TopAppBarSearchBar` 停在页面里时没有投影，与 ColorOS 设置首页一致。
+- `SmallTopAppBar` 的副标题为 13dp，标题与副标题在工具栏中一起居中。
+- `DropdownItem` 新增 `dismissOnClick`、`leadingContent`、`trailingContent`。
+- 带初始文字的 `TextField` 光标从文字末尾开始。
+
 ## 2.0.0 → 2.1.0
 
 ### 扩展图标改为 ColorOS 17 的图标

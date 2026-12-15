@@ -1,5 +1,46 @@
 # Upgrading
 
+## 2.1.0 → 2.2.0
+
+2.2.0 calibrates COUI 17 on a ColorOS 17 device and ports its shadows and materials from the ColorOS
+sources. No public API is removed; the points below change how things look or behave.
+
+### Text, dark styles and materials
+
+- On Android, text uses the system font through `COUITheme.fontFamily`, so weights match ColorOS and
+  theme-store fonts apply. Other platforms keep their default font.
+- Dark schemes follow the ColorOS dark style (Enhanced / Medium / Gentle), which lifts the page and card
+  backgrounds. Pin one with `ThemeController(darkStyle = DarkStyle.…)`; `null` follows the system.
+- Material edges, the caustic light under floating bars, toolbars, top bar buttons, search bars, chip
+  tabs and the floating action button, and every view shadow are now drawn as libhwui draws them.
+  Shadows can reach further than the old drop shadows: leave room around floating content, or let a
+  parent's clip go.
+- The `shadowElevation` of the floating navigation bar, accessory bar and toolbars is an elevation that
+  scales the COUI shadow level (24dp is the level itself), not a blur radius.
+
+### Chips
+
+`Chip`, `SuggestionChip`, `IconChip` and `ChipGroup` gain `materialEffect`, which follows
+`LocalCOUIMaterialEffectEnabled` and so is on by default: chips take the `ChipTab` material. This is an
+extension of COUIChip. For the 2.1.0 look, pass `materialEffect = false`:
+
+```kotlin
+Chip(selected = selected, onClick = { selected = !selected }, label = "Recommended", materialEffect = false)
+```
+
+### Other behaviour changes
+
+- Scroll containers no longer clip their content across the scroll axis, so shadows of items in a
+  horizontally scrolling row (or a vertical list) are not cut off. Content that overflowed across the
+  axis was hidden before and may now show up to 30dp past the container.
+- `FloatingNavigationBar` sits 8dp above the system navigation bar
+  (`FloatingNavigationBarDefaults.bottomInsets()`), and its items take a `selectedIcon`.
+- A `TopAppBarSearchBar` linked through `searchState` has no shadow while it rests in the page, like the
+  ColorOS Settings home.
+- The subtitle of `SmallTopAppBar` is 13dp, and the title and subtitle centre together in the toolbar.
+- `DropdownItem` gains `dismissOnClick`, `leadingContent` and `trailingContent`.
+- A `TextField` given initial text starts its cursor after it.
+
 ## 2.0.0 → 2.1.0
 
 ### Extended icons are the ColorOS 17 drawings

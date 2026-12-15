@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 object BuildConfig {
-    const val LIBRARY_VERSION = "2.1.0"
+    const val LIBRARY_VERSION = "2.2.0"
     const val LIBRARY_ID = "io.github.suqi8.coui.kmp"
     const val APPLICATION_NAME = "COUI"
     // The example app carries the library version it demonstrates.
