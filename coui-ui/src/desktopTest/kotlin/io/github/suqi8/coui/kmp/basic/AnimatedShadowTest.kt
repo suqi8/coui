@@ -139,8 +139,9 @@ class AnimatedShadowTest {
         // 4dp below the toolbar, where only its shadow reaches.
         val below = bounds.bottom.value + 4f
         val rest = onRoot().captureToImage().toPixelMap()
-        assertTrue(rest.red(cx, cy, d) < 10, "the toolbar must be drawn at rest")
-        assertTrue(rest.red(cx, below, d) < 254, "the toolbar must cast a shadow below it")
+        // The material's framework stroke (shadow pass) lifts the black fill a little.
+        assertTrue(rest.red(cx, cy, d) < 32, "the toolbar must be drawn at rest, got ${rest.red(cx, cy, d)}")
+        assertTrue(rest.red(cx, below, d) < 254, "the toolbar must cast a shadow below it, got ${rest.red(cx, below, d)}")
 
         visible = false
         mainClock.advanceTimeBy(1000)
