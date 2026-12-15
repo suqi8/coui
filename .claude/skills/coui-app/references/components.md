@@ -77,7 +77,7 @@ Most pop-ups exist twice:
 
 - `COUITheme(controller = ThemeController(ColorSchemeMode.…, keyColor = …, darkStyle = …))` (`DarkStyle.Enhanced / Medium / Gentle`, `null` follows the system; `COUITheme.systemDarkStyle` is non-null only where there is a system style to follow); font for hand-built `TextStyle`s: `COUITheme.fontFamily`; colours `COUITheme.colorScheme` (official COUI slot names: `primary`, `labelPrimary`, `labelSecondary`, `labelTertiary`, `backgroundWithCard`, `cardBackground`, `divider`, `container4`, …; check `theme/Colors.kt`), text `COUITheme.textStyles` (`headlineXS`, `bodyL`, `bodyM`, `bodyS`, `buttonM`, …).
 - Material switch: `LocalCOUIMaterialEffectEnabled` (turn off for a flat, opaque look).
-- `Chip`, `SuggestionChip`, `IconChip` and `ChipGroup` draw the plain COUIChip fills, without the material; for a row of chips with the COUI 17 glass, use `ChipTab` / `ChipTabRow`.
+- `Chip`, `SuggestionChip`, `IconChip` and `ChipGroup` draw the plain COUIChip fills, without the material; for a row of chips with the COUI 17 glass, use `ChipTab` / `ChipTabRow`. Without a `LocalMaterialBackdrop` they flatten the material over `LocalMaterialPageColor`, which `Scaffold` and `Card` provide; provide it yourself when the row sits on a surface of your own.
 - A `TopAppBarSearchBar` linked through `searchState` has no shadow while it rests in the page, like the ColorOS Settings home; do not add one.
 - Smooth corners: `LocalSquircleEnabled`, `Modifier.squircleBackground` / `squircleBorder` / `squircleClip` (coui-squircle).
 - Haptics: `rememberCouiHaptic()` with `CouiHapticEffect` (`Switch`, `Strength`, `ScrollEdge`, `SteppingShort`, `EdgeShort`, …).

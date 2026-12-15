@@ -96,7 +96,7 @@ ChipTab(
 
 ## 材质背景
 
-开启 `materialEffect`（默认）时，ColorOS 17 用其后方内容的背景模糊替代标签填充，并在未选中与选中两组 `COUIMaterialBlurEffect` 预设之间插值。coui-ui 自身不采集背景，因此只有在 `LocalMaterialBackdrop` 提供者之下才绘制模糊（见 [Button](./button)）。没有提供者时，标签假定后方是纯色页面（`COUITheme.colorScheme.background`），把材质直接作用在这个颜色上绘制，这正是 ColorOS 17 在纯色页面上的效果（如便签的文件夹标签）。标签行应像 ColorOS 一样直接放在页面上；放在卡片或图片上时，请提供背景源。`ChipTabMaterialType.NoBlur`（`TYPE_DEFAULT_NO_BLUR`）对未模糊的背景施加同类颜色滤镜。
+开启 `materialEffect`（默认）时，ColorOS 17 用其后方内容的背景模糊替代标签填充，并在未选中与选中两组 `COUIMaterialBlurEffect` 预设之间插值。coui-ui 自身不采集背景，因此只有在 `LocalMaterialBackdrop` 提供者之下才绘制模糊（见 [Button](./button)）。没有提供者时，标签把材质直接作用在身后的不透明底色上绘制，这正是 ColorOS 17 在纯色页面上的效果（如便签的文件夹标签）。这个底色取自 `LocalMaterialPageColor`：`Scaffold` 提供它的 `containerColor`，`Card` 提供它的填充色，两者都没有时为 `COUITheme.colorScheme.background`。标签放在自己绘制的底色上时，请自行提供 `LocalMaterialPageColor`；放在图片上时，请提供背景源。`ChipTabMaterialType.NoBlur`（`TYPE_DEFAULT_NO_BLUR`）对未模糊的背景施加同类颜色滤镜。
 
 ```kotlin
 CompositionLocalProvider(LocalMaterialBackdrop provides provider) {
