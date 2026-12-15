@@ -85,7 +85,6 @@ ChipGroup(
 | state                | ChipGroupState         | Selection and collapsed state                      | rememberChipGroupState()            | No       |
 | singleLine           | Boolean                | Whether the chips stay on one row                  | false                               | No       |
 | collapsable          | Boolean                | Whether the group may collapse                     | false                               | No       |
-| materialEffect       | Boolean                | Whether the expand / collapse button draws the [chip material](./chip#material) | `LocalCOUIMaterialEffectEnabled.current` | No |
 | collapsedMaxRows     | Int                    | Rows shown while collapsed                         | ChipGroupDefaults.CollapsedMaxRows  | No       |
 | horizontalSpacing    | Dp                     | Spacing between chips of a row                     | ChipGroupDefaults.HorizontalSpacing | No       |
 | verticalSpacing      | Dp                     | Spacing between rows                               | ChipGroupDefaults.VerticalSpacing   | No       |

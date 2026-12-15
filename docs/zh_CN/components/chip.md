@@ -83,25 +83,6 @@ IconChip(onClick = { /* ... */ }) {
 }
 ```
 
-## 材质
-
-`materialEffect` 开启时（跟随 `LocalCOUIMaterialEffectEnabled`，默认开启），Chip 使用 COUI 17 [ChipTab](./chiptab) 的材质。这是扩展功能：COUIChip 本身没有材质，但 Chip 常与 ChipTab 并排出现，开启后两者观感一致。
-
-- 未选中时是 ChipTab 未选中态的玻璃：有 `LocalMaterialBackdrop` 时为背景模糊，否则为压平在 `COUITheme.colorScheme.background` 上的材质色。
-- 选中时保留主题色填充，并叠加带材质悬浮按钮的描边光、ChipTab 的焦散阴影，以及自身色相的焦散光（`convertCausticShadowColor`），三者随选中渐入。
-- 按压时用跟手聚光灯代替按压与悬停色。不支持运行时着色器的平台只保留玻璃与阴影。
-
-传 `materialEffect = false` 恢复 COUIChip 原本的纯色样式：
-
-```kotlin
-Chip(
-    selected = selected,
-    onClick = { selected = !selected },
-    label = "推荐",
-    materialEffect = false,
-)
-```
-
 ## Chip 组
 
 多个 Chip 请放进 [ChipGroup](./chipgroup):自动换行、8dp 间距,支持 COUI 的单选 / 必选与折叠。
@@ -133,7 +114,6 @@ Chip(
 | modifier          | Modifier                   | 应用于 Chip 的修饰符             | Modifier                  | 否   |
 | enabled           | Boolean                    | 是否启用                         | true                      | 否   |
 | showRedDot        | Boolean                    | 是否绘制提示红点                 | false                     | 否   |
-| materialEffect    | Boolean                    | 是否绘制 ChipTab 材质            | `LocalCOUIMaterialEffectEnabled.current` | 否 |
 | icon              | (@Composable () -> Unit)?  | 可选前置图标                     | null                      | 否   |
 | onClose           | (() -> Unit)?              | 显示关闭图标并处理其点击         | null                      | 否   |
 | count             | String?                    | 标签后的计数文本                 | null                      | 否   |
@@ -157,7 +137,6 @@ Chip(
 | onClick           | () -> Unit                | 点击回调      | -                         | 是   |
 | modifier          | Modifier                  | 修饰符        | Modifier                  | 否   |
 | enabled           | Boolean                   | 是否启用      | true                      | 否   |
-| materialEffect    | Boolean                   | 是否绘制 ChipTab 材质 | `LocalCOUIMaterialEffectEnabled.current` | 否 |
 | colors            | ChipColors                | 颜色配置      | ChipDefaults.chipColors() | 否   |
 | interactionSource | MutableInteractionSource? | 交互源        | null                      | 否   |
 | icon              | @Composable () -> Unit    | 16dp 图标     | -                         | 是   |
