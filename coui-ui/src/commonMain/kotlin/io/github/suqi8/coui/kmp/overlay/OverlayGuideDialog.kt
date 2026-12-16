@@ -11,6 +11,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
+import io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled
+import io.github.suqi8.coui.kmp.effect.rememberPanelMaterial
 import io.github.suqi8.coui.kmp.layout.DialogDefaults
 import io.github.suqi8.coui.kmp.layout.GuideDialogColors
 import io.github.suqi8.coui.kmp.layout.GuideDialogContentLayout
@@ -51,6 +53,10 @@ import io.github.suqi8.coui.kmp.utils.COUIPopupUtils.Companion.DialogLayout
  * @param colors The title and description colors.
  * @param backgroundColor The panel fill.
  * @param enableWindowDim Whether to dim the window behind the dialog.
+ * @param materialBlur Whether the panel takes the COUI 17 blurred window background (and its material
+ *   stroke) from [io.github.suqi8.coui.kmp.effect.LocalPanelMaterialBlur] when one is provided and
+ *   [backgroundModifier] is left at its default. Defaults to
+ *   [io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled].
  * @param materialStroke Whether to draw the COUI 17 material stroke of a blurred panel. The buttons
  *   then take their drawable material too (`COUIGuideDialogButtonLayout.setBlurState`).
  * @param onDismissFinished Invoked when the hide animation completes.
@@ -75,9 +81,17 @@ fun OverlayGuideDialog(
     backgroundColor: Color = DialogDefaults.backgroundColor(),
     enableWindowDim: Boolean = true,
     materialStroke: Boolean = false,
+    materialBlur: Boolean = LocalCOUIMaterialEffectEnabled.current,
     onDismissFinished: (() -> Unit)? = null,
     renderInRootScaffold: Boolean = true,
 ) {
+    val panel = rememberPanelMaterial(
+        materialBlur = materialBlur,
+        spec = DialogDefaults::materialBlurSpec,
+        backgroundModifier = backgroundModifier,
+        backgroundColor = backgroundColor,
+        materialStroke = materialStroke,
+    )
     GuideDialogContentLayout(
         show = show,
         pages = pages,
@@ -97,7 +111,7 @@ fun OverlayGuideDialog(
             }
         },
         modifier = modifier,
-        backgroundModifier = backgroundModifier,
+        backgroundModifier = panel.backgroundModifier,
         onSkip = onSkip,
         onNext = onNext,
         onDismissRequest = onDismissRequest,
@@ -107,9 +121,9 @@ fun OverlayGuideDialog(
         imageHeight = imageHeight,
         imagePadding = imagePadding,
         colors = colors,
-        backgroundColor = backgroundColor,
+        backgroundColor = panel.backgroundColor,
         enableWindowDim = enableWindowDim,
-        materialStroke = materialStroke,
+        materialStroke = panel.materialStroke,
         onDismissFinished = onDismissFinished,
     )
 }

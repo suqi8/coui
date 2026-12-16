@@ -85,7 +85,10 @@ import io.github.suqi8.coui.kmp.basic.CardListPosition
 import io.github.suqi8.coui.kmp.basic.LocalCardListPosition
 import io.github.suqi8.coui.kmp.basic.Text
 import io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop
+import io.github.suqi8.coui.kmp.effect.LocalPanelMaterialBlur
 import io.github.suqi8.coui.kmp.effect.LocalPopupMaterialBlur
+import io.github.suqi8.coui.kmp.effect.MaterialBlurBlendMode
+import io.github.suqi8.coui.kmp.effect.MaterialBlurSpec
 import io.github.suqi8.coui.kmp.effect.MaterialStrokePresets
 import io.github.suqi8.coui.kmp.effect.materialStroke
 import io.github.suqi8.coui.kmp.squircle.squircleSurface
@@ -398,10 +401,10 @@ internal fun BottomSheetContentLayout(
                 backgroundModifier = backgroundModifier,
                 materialStroke = materialStroke,
                 startAction = startAction?.let { action ->
-                    { CompositionLocalProvider(LocalDismissState provides requestDismiss, LocalMaterialBackdrop provides null, LocalPopupMaterialBlur provides null, LocalCardListPosition provides CardListPosition.None) { action() } }
+                    { CompositionLocalProvider(LocalDismissState provides requestDismiss, LocalMaterialBackdrop provides null, LocalPopupMaterialBlur provides null, LocalPanelMaterialBlur provides null, LocalCardListPosition provides CardListPosition.None) { action() } }
                 },
                 endAction = endAction?.let { action ->
-                    { CompositionLocalProvider(LocalDismissState provides requestDismiss, LocalMaterialBackdrop provides null, LocalPopupMaterialBlur provides null, LocalCardListPosition provides CardListPosition.None) { action() } }
+                    { CompositionLocalProvider(LocalDismissState provides requestDismiss, LocalMaterialBackdrop provides null, LocalPopupMaterialBlur provides null, LocalPanelMaterialBlur provides null, LocalCardListPosition provides CardListPosition.None) { action() } }
                 },
                 content = {
                     // The page backdrop lies behind the sheet; buttons on it keep their fill.
@@ -409,6 +412,7 @@ internal fun BottomSheetContentLayout(
                         LocalDismissState provides requestDismiss,
                         LocalMaterialBackdrop provides null,
                         LocalPopupMaterialBlur provides null,
+                        LocalPanelMaterialBlur provides null,
                         LocalCardListPosition provides CardListPosition.None,
                     ) {
                         content()
@@ -1571,6 +1575,33 @@ object BottomSheetDefaults {
      */
     @Composable
     fun backgroundColor() = COUITheme.colorScheme.surface
+
+    /**
+     * The COUI 17 blurred window background an Overlay bottom sheet draws when
+     * [io.github.suqi8.coui.kmp.effect.LocalPanelMaterialBlur] provides one
+     * (`COUIBottomSheetDialog.initBlurParams` + `applyBlurParams`): radius
+     * `coui_bottomdialog_blur_radius` (400px), mode 3 (color dodge) in the light scheme and 2
+     * (overlay) in the dark one, mix `coui_bottomdialog_list_mix_blur_light` `#DCC8C8C8` / `_dark`
+     * `#A4515151` and blend `coui_bottomdialog_list_blend_blur_light` `#376E6E6E` / `_dark`
+     * `#B30F0F0F`.
+     *
+     * @param isDark Whether the dark scheme is active.
+     */
+    fun materialBlurSpec(isDark: Boolean): MaterialBlurSpec = if (isDark) MaterialBlurDark else MaterialBlurLight
+
+    private val MaterialBlurLight = MaterialBlurSpec(
+        blurRadiusPx = 400f,
+        mixColor = Color(0xDCC8C8C8),
+        blendColor = Color(0x376E6E6E),
+        blendMode = MaterialBlurBlendMode.ColorDodge,
+    )
+
+    private val MaterialBlurDark = MaterialBlurSpec(
+        blurRadiusPx = 400f,
+        mixColor = Color(0xA4515151),
+        blendColor = Color(0xB30F0F0F),
+        blendMode = MaterialBlurBlendMode.Overlay,
+    )
 
     /**
      * The default color of the drag handle. COUI `DefaultBottomSheetDialog` tints the

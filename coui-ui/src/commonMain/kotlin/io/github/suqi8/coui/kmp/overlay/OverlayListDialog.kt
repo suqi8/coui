@@ -11,6 +11,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled
+import io.github.suqi8.coui.kmp.effect.rememberPanelMaterial
 import io.github.suqi8.coui.kmp.layout.ChoiceDialogContentLayout
 import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction
 import io.github.suqi8.coui.kmp.layout.DialogDefaults
@@ -45,6 +47,10 @@ import io.github.suqi8.coui.kmp.utils.COUIPopupUtils.Companion.DialogLayout
  * @param onDismissRequest Invoked when the user taps outside or presses back.
  * @param onDismissFinished Invoked when the hide animation completes.
  * @param renderInRootScaffold Whether to render the dialog in the root (outermost) Scaffold.
+ * @param materialBlur Whether the panel takes the COUI 17 blurred window background (and its material
+ *   stroke) from [io.github.suqi8.coui.kmp.effect.LocalPanelMaterialBlur] when one is provided and
+ *   [backgroundModifier] is left at its default. Defaults to
+ *   [io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled].
  * @param materialStroke Whether to draw the COUI 17 material stroke of a blurred panel; the item
  *   and bar buttons then turn material too.
  */
@@ -69,7 +75,15 @@ fun OverlayListDialog(
     onDismissFinished: (() -> Unit)? = null,
     renderInRootScaffold: Boolean = true,
     materialStroke: Boolean = false,
+    materialBlur: Boolean = LocalCOUIMaterialEffectEnabled.current,
 ) {
+    val panel = rememberPanelMaterial(
+        materialBlur = materialBlur,
+        spec = DialogDefaults::materialBlurSpec,
+        backgroundModifier = backgroundModifier,
+        backgroundColor = backgroundColor,
+        materialStroke = materialStroke,
+    )
     ListDialogContentLayout(
         show = show,
         items = items,
@@ -78,7 +92,7 @@ fun OverlayListDialog(
             OverlayDialogHost(visible = visible, renderInRootScaffold = renderInRootScaffold, content = hostContent)
         },
         modifier = modifier,
-        backgroundModifier = backgroundModifier,
+        backgroundModifier = panel.backgroundModifier,
         title = title,
         titleColor = titleColor,
         summary = summary,
@@ -87,11 +101,11 @@ fun OverlayListDialog(
         positive = positive,
         neutral = neutral,
         colors = colors,
-        backgroundColor = backgroundColor,
+        backgroundColor = panel.backgroundColor,
         enableWindowDim = enableWindowDim,
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished,
-        materialStroke = materialStroke,
+        materialStroke = panel.materialStroke,
     )
 }
 
@@ -120,6 +134,10 @@ fun OverlayListDialog(
  * @param onDismissRequest Invoked when the user taps outside or presses back.
  * @param onDismissFinished Invoked when the hide animation completes.
  * @param renderInRootScaffold Whether to render the dialog in the root (outermost) Scaffold.
+ * @param materialBlur Whether the panel takes the COUI 17 blurred window background (and its material
+ *   stroke) from [io.github.suqi8.coui.kmp.effect.LocalPanelMaterialBlur] when one is provided and
+ *   [backgroundModifier] is left at its default. Defaults to
+ *   [io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled].
  * @param materialStroke Whether to draw the COUI 17 material stroke of a blurred panel.
  */
 @Composable
@@ -144,7 +162,15 @@ fun OverlaySingleChoiceDialog(
     onDismissFinished: (() -> Unit)? = null,
     renderInRootScaffold: Boolean = true,
     materialStroke: Boolean = false,
+    materialBlur: Boolean = LocalCOUIMaterialEffectEnabled.current,
 ) {
+    val panel = rememberPanelMaterial(
+        materialBlur = materialBlur,
+        spec = DialogDefaults::materialBlurSpec,
+        backgroundModifier = backgroundModifier,
+        backgroundColor = backgroundColor,
+        materialStroke = materialStroke,
+    )
     ChoiceDialogContentLayout(
         show = show,
         items = items,
@@ -155,7 +181,7 @@ fun OverlaySingleChoiceDialog(
             OverlayDialogHost(visible = visible, renderInRootScaffold = renderInRootScaffold, content = hostContent)
         },
         modifier = modifier,
-        backgroundModifier = backgroundModifier,
+        backgroundModifier = panel.backgroundModifier,
         title = title,
         titleColor = titleColor,
         summary = summary,
@@ -164,11 +190,11 @@ fun OverlaySingleChoiceDialog(
         positive = positive,
         neutral = neutral,
         colors = colors,
-        backgroundColor = backgroundColor,
+        backgroundColor = panel.backgroundColor,
         enableWindowDim = enableWindowDim,
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished,
-        materialStroke = materialStroke,
+        materialStroke = panel.materialStroke,
     )
 }
 
@@ -200,6 +226,10 @@ fun OverlaySingleChoiceDialog(
  * @param onDismissRequest Invoked when the user taps outside or presses back.
  * @param onDismissFinished Invoked when the hide animation completes.
  * @param renderInRootScaffold Whether to render the dialog in the root (outermost) Scaffold.
+ * @param materialBlur Whether the panel takes the COUI 17 blurred window background (and its material
+ *   stroke) from [io.github.suqi8.coui.kmp.effect.LocalPanelMaterialBlur] when one is provided and
+ *   [backgroundModifier] is left at its default. Defaults to
+ *   [io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled].
  * @param materialStroke Whether to draw the COUI 17 material stroke of a blurred panel.
  */
 @Composable
@@ -226,7 +256,15 @@ fun OverlayMultiChoiceDialog(
     onDismissFinished: (() -> Unit)? = null,
     renderInRootScaffold: Boolean = true,
     materialStroke: Boolean = false,
+    materialBlur: Boolean = LocalCOUIMaterialEffectEnabled.current,
 ) {
+    val panel = rememberPanelMaterial(
+        materialBlur = materialBlur,
+        spec = DialogDefaults::materialBlurSpec,
+        backgroundModifier = backgroundModifier,
+        backgroundColor = backgroundColor,
+        materialStroke = materialStroke,
+    )
     val currentChecked by rememberUpdatedState(checked)
     val currentOnCheckedChange by rememberUpdatedState(onCheckedChange)
     val currentOnMaxCheckedReached by rememberUpdatedState(onMaxCheckedReached)
@@ -248,7 +286,7 @@ fun OverlayMultiChoiceDialog(
             OverlayDialogHost(visible = visible, renderInRootScaffold = renderInRootScaffold, content = hostContent)
         },
         modifier = modifier,
-        backgroundModifier = backgroundModifier,
+        backgroundModifier = panel.backgroundModifier,
         title = title,
         titleColor = titleColor,
         summary = summary,
@@ -257,11 +295,11 @@ fun OverlayMultiChoiceDialog(
         positive = positive,
         neutral = neutral,
         colors = colors,
-        backgroundColor = backgroundColor,
+        backgroundColor = panel.backgroundColor,
         enableWindowDim = enableWindowDim,
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished,
-        materialStroke = materialStroke,
+        materialStroke = panel.materialStroke,
     )
 }
 

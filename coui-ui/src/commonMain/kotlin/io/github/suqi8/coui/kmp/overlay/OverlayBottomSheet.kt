@@ -11,6 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled
+import io.github.suqi8.coui.kmp.effect.rememberPanelMaterial
 import io.github.suqi8.coui.kmp.layout.BottomSheetContentLayout
 import io.github.suqi8.coui.kmp.layout.BottomSheetDefaults
 import io.github.suqi8.coui.kmp.utils.COUIPopupUtils.Companion.DialogLayout
@@ -63,6 +65,10 @@ import io.github.suqi8.coui.kmp.utils.COUIPopupUtils.Companion.DialogLayout
  *   and over [backgroundColor]. Use it to paint the COUI 17 blurred panel background, e.g. with
  *   coui-blur's `Modifier.couiMaterialBlur(backdrop, MaterialBlurDefaults.bottomSheet(isDark))`, and
  *   pass a transparent [backgroundColor] alongside it.
+ * @param materialBlur Whether the panel takes the COUI 17 blurred window background (and its material
+ *   stroke) from [io.github.suqi8.coui.kmp.effect.LocalPanelMaterialBlur] when one is provided and
+ *   [backgroundModifier] is left at its default. Defaults to
+ *   [io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled].
  * @param materialStroke Whether to draw the COUI 17 material stroke (edge lighting + inner shadow)
  *   `COUIBottomSheetDialog` adds once the panel background is blurred. Needs runtime shaders.
  * @param content The [Composable] content of the [OverlayBottomSheet].
@@ -95,11 +101,19 @@ fun OverlayBottomSheet(
     enableNestedScroll: Boolean = true,
     renderInRootScaffold: Boolean = true,
     materialStroke: Boolean = false,
+    materialBlur: Boolean = LocalCOUIMaterialEffectEnabled.current,
     content: @Composable () -> Unit,
 ) {
+    val panel = rememberPanelMaterial(
+        materialBlur = materialBlur,
+        spec = BottomSheetDefaults::materialBlurSpec,
+        backgroundModifier = backgroundModifier,
+        backgroundColor = backgroundColor,
+        materialStroke = materialStroke,
+    )
     BottomSheetContentLayout(
         show = show,
-        backgroundColor = backgroundColor,
+        backgroundColor = panel.backgroundColor,
         cornerRadius = cornerRadius,
         sheetMaxWidth = sheetMaxWidth,
         outsideMargin = outsideMargin,
@@ -135,8 +149,8 @@ fun OverlayBottomSheet(
         draggable = draggable,
         enablePullUp = enablePullUp,
         enableNestedScroll = enableNestedScroll,
-        backgroundModifier = backgroundModifier,
-        materialStroke = materialStroke,
+        backgroundModifier = panel.backgroundModifier,
+        materialStroke = panel.materialStroke,
         content = content,
     )
 }

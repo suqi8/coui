@@ -67,7 +67,10 @@ import io.github.suqi8.coui.kmp.basic.CardListPosition
 import io.github.suqi8.coui.kmp.basic.LocalCardListPosition
 import io.github.suqi8.coui.kmp.basic.Text
 import io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop
+import io.github.suqi8.coui.kmp.effect.LocalPanelMaterialBlur
 import io.github.suqi8.coui.kmp.effect.LocalPopupMaterialBlur
+import io.github.suqi8.coui.kmp.effect.MaterialBlurBlendMode
+import io.github.suqi8.coui.kmp.effect.MaterialBlurSpec
 import io.github.suqi8.coui.kmp.effect.MaterialStrokePresets
 import io.github.suqi8.coui.kmp.effect.materialStroke
 import io.github.suqi8.coui.kmp.overlay.OverlayDialog
@@ -333,6 +336,7 @@ private fun DialogSlotLocals(
         LocalMaterialBackdrop provides null,
         // A menu opened on the panel would blur the page beneath it, not the panel.
         LocalPopupMaterialBlur provides null,
+        LocalPanelMaterialBlur provides null,
         LocalCardListPosition provides CardListPosition.None,
         content = content,
     )
@@ -741,6 +745,31 @@ object DialogDefaults {
      */
     @Composable
     fun backgroundColor() = COUITheme.colorScheme.surface
+
+    /**
+     * The COUI 17 blurred window background an Overlay dialog draws when [LocalPanelMaterialBlur]
+     * provides one (`COUIAlertDialogBuilder.operateBlur`): radius `coui_dialog_blur_radius` (200px),
+     * mode 3 (color dodge) in the light scheme and 2 (overlay) in the dark one, mix
+     * `coui_dialog_list_mix_blur_light` `#DC909090` / `_dark` `#8C777777` and blend
+     * `coui_dialog_list_blend_blur_light` `#509F9F9F` / `_dark` `#B2292929`.
+     *
+     * @param isDark Whether the dark scheme is active.
+     */
+    fun materialBlurSpec(isDark: Boolean): MaterialBlurSpec = if (isDark) MaterialBlurDark else MaterialBlurLight
+
+    private val MaterialBlurLight = MaterialBlurSpec(
+        blurRadiusPx = 200f,
+        mixColor = Color(0xDC909090),
+        blendColor = Color(0x509F9F9F),
+        blendMode = MaterialBlurBlendMode.ColorDodge,
+    )
+
+    private val MaterialBlurDark = MaterialBlurSpec(
+        blurRadiusPx = 200f,
+        mixColor = Color(0x8C777777),
+        blendColor = Color(0xB2292929),
+        blendMode = MaterialBlurBlendMode.Overlay,
+    )
 
     /**
      * The default corner radius of the dialog panel. COUI 17 `COUIAlertDialogMaxLinearLayout`

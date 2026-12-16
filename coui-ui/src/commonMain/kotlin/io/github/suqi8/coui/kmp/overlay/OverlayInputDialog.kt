@@ -8,6 +8,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import io.github.suqi8.coui.kmp.basic.TextFieldColors
 import io.github.suqi8.coui.kmp.basic.TextFieldDefaults
+import io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled
+import io.github.suqi8.coui.kmp.effect.rememberPanelMaterial
 import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction
 import io.github.suqi8.coui.kmp.layout.DialogDefaults
 import io.github.suqi8.coui.kmp.layout.InputDialogContentLayout
@@ -43,6 +45,10 @@ import io.github.suqi8.coui.kmp.layout.InputDialogContentLayout
  * @param onDismissRequest Invoked when the user taps outside or presses back.
  * @param onDismissFinished Invoked when the hide animation completes.
  * @param renderInRootScaffold Whether to render the dialog in the root (outermost) Scaffold.
+ * @param materialBlur Whether the panel takes the COUI 17 blurred window background (and its material
+ *   stroke) from [io.github.suqi8.coui.kmp.effect.LocalPanelMaterialBlur] when one is provided and
+ *   [backgroundModifier] is left at its default. Defaults to
+ *   [io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled].
  * @param materialStroke Whether to draw the COUI 17 material stroke of a blurred panel; the bar
  *   buttons then turn material too.
  */
@@ -71,7 +77,15 @@ fun OverlayInputDialog(
     onDismissFinished: (() -> Unit)? = null,
     renderInRootScaffold: Boolean = true,
     materialStroke: Boolean = false,
+    materialBlur: Boolean = LocalCOUIMaterialEffectEnabled.current,
 ) {
+    val panel = rememberPanelMaterial(
+        materialBlur = materialBlur,
+        spec = DialogDefaults::materialBlurSpec,
+        backgroundModifier = backgroundModifier,
+        backgroundColor = backgroundColor,
+        materialStroke = materialStroke,
+    )
     InputDialogContentLayout(
         show = show,
         value = value,
@@ -80,7 +94,7 @@ fun OverlayInputDialog(
             OverlayDialogHost(visible = visible, renderInRootScaffold = renderInRootScaffold, content = hostContent)
         },
         modifier = modifier,
-        backgroundModifier = backgroundModifier,
+        backgroundModifier = panel.backgroundModifier,
         title = title,
         titleColor = titleColor,
         summary = summary,
@@ -93,10 +107,10 @@ fun OverlayInputDialog(
         negative = negative,
         positive = positive,
         neutral = neutral,
-        backgroundColor = backgroundColor,
+        backgroundColor = panel.backgroundColor,
         enableWindowDim = enableWindowDim,
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished,
-        materialStroke = materialStroke,
+        materialStroke = panel.materialStroke,
     )
 }

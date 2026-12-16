@@ -9,6 +9,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled
+import io.github.suqi8.coui.kmp.effect.rememberPanelMaterial
 import io.github.suqi8.coui.kmp.layout.DialogDefaults
 import io.github.suqi8.coui.kmp.layout.SecurityDialogColors
 import io.github.suqi8.coui.kmp.layout.SecurityDialogContentLayout
@@ -50,6 +52,10 @@ import io.github.suqi8.coui.kmp.utils.COUIPopupUtils.Companion.DialogLayout
  *   (`COUIAlertDialogBuilder.setBlurBackgroundDrawable`), e.g. with coui-blur's
  *   `Modifier.couiMaterialBlur(backdrop, MaterialBlurDefaults.dialog(isDark))`, and pass a
  *   transparent [backgroundColor] alongside it.
+ * @param materialBlur Whether the panel takes the COUI 17 blurred window background (and its material
+ *   stroke) from [io.github.suqi8.coui.kmp.effect.LocalPanelMaterialBlur] when one is provided and
+ *   [backgroundModifier] is left at its default. Defaults to
+ *   [io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled].
  * @param materialStroke Whether to draw the COUI 17 material stroke (edge lighting + inner shadow)
  *   `COUIAlertDialogRootLayout` adds once the window background is blurred. Needs runtime shaders.
  *   The cancel / confirm buttons then turn material too
@@ -80,7 +86,15 @@ fun OverlaySecurityDialog(
     onDismissFinished: (() -> Unit)? = null,
     renderInRootScaffold: Boolean = true,
     materialStroke: Boolean = false,
+    materialBlur: Boolean = LocalCOUIMaterialEffectEnabled.current,
 ) {
+    val panel = rememberPanelMaterial(
+        materialBlur = materialBlur,
+        spec = DialogDefaults::materialBlurSpec,
+        backgroundModifier = backgroundModifier,
+        backgroundColor = backgroundColor,
+        materialStroke = materialStroke,
+    )
     SecurityDialogContentLayout(
         show = show,
         popupHost = { visible, hostContent ->
@@ -100,7 +114,7 @@ fun OverlaySecurityDialog(
         onConfirm = onConfirm,
         onCancel = onCancel,
         modifier = modifier,
-        backgroundModifier = backgroundModifier,
+        backgroundModifier = panel.backgroundModifier,
         title = title,
         summary = summary,
         statement = statement,
@@ -113,10 +127,10 @@ fun OverlaySecurityDialog(
         cancelText = cancelText,
         titleColor = titleColor,
         summaryColor = summaryColor,
-        backgroundColor = backgroundColor,
+        backgroundColor = panel.backgroundColor,
         colors = colors,
         enableWindowDim = enableWindowDim,
         onDismissFinished = onDismissFinished,
-        materialStroke = materialStroke,
+        materialStroke = panel.materialStroke,
     )
 }

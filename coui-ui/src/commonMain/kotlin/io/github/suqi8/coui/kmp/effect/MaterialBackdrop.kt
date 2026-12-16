@@ -2,15 +2,19 @@
 // SPDX-License-Identifier: Apache-2.0
 package io.github.suqi8.coui.kmp.effect
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import io.github.suqi8.coui.kmp.theme.COUITheme
 
 /**
  * A COUI 17 view backdrop blur, the parameters `COUIMaterialBlurEffect.setViewBlurEffect(view,
@@ -217,3 +221,51 @@ fun interface MaterialBlurProvider {
  * showing the page beneath the panel.
  */
 val LocalPopupMaterialBlur = staticCompositionLocalOf<MaterialBlurProvider?> { null }
+
+/**
+ * The [MaterialBlurProvider] the Overlay dialogs and bottom sheets blur their panel with by default,
+ * the COUI 17 blurred window background (`COUIAlertDialogBuilder.operateBlur`,
+ * `COUIBottomSheetDialog.applyBlurParams`), with the material stroke the blurred panel adds. Null (the
+ * default) leaves every panel on its opaque surface. It covers the dialogs the library opens itself
+ * (list and edit-text preferences, the dropdown and spinner dialogs) as well as your own.
+ *
+ * Provide it once around the app's `Scaffold` (or each page's content), recording the page the
+ * panels open over; it can be the same provider as [LocalPopupMaterialBlur]. The Window dialogs and
+ * sheets render in their own platform window and ignore it. A panel given its own
+ * `backgroundModifier` keeps it instead, and `materialBlur = false` keeps the opaque surface.
+ * Dialogs, bottom sheets and popups reset it to null for their content.
+ */
+val LocalPanelMaterialBlur = staticCompositionLocalOf<MaterialBlurProvider?> { null }
+
+/** The panel surface an Overlay dialog or sheet resolves from [LocalPanelMaterialBlur]. */
+@Immutable
+internal class PanelMaterial(
+    val backgroundModifier: Modifier,
+    val backgroundColor: Color,
+    val materialStroke: Boolean,
+)
+
+/**
+ * Resolves the panel surface of an Overlay dialog or sheet: the [LocalPanelMaterialBlur] blur of
+ * [spec] with a transparent fill and the material stroke when [materialBlur] is on, a provider is in
+ * scope and the caller left [backgroundModifier] at its default; otherwise the caller's values.
+ */
+@Composable
+internal fun rememberPanelMaterial(
+    materialBlur: Boolean,
+    spec: (isDark: Boolean) -> MaterialBlurSpec,
+    backgroundColor: Color,
+    materialStroke: Boolean,
+    backgroundModifier: Modifier = Modifier,
+): PanelMaterial {
+    val provider = if (materialBlur && backgroundModifier === Modifier) LocalPanelMaterialBlur.current else null
+    val blurSpec = spec(COUITheme.colorScheme.isDark)
+    val blur = remember(provider, blurSpec) { provider?.materialBlur(blurSpec, RectangleShape) }
+    return remember(blur, backgroundModifier, backgroundColor, materialStroke) {
+        if (blur != null) {
+            PanelMaterial(backgroundModifier = blur, backgroundColor = Color.Transparent, materialStroke = true)
+        } else {
+            PanelMaterial(backgroundModifier = backgroundModifier, backgroundColor = backgroundColor, materialStroke = materialStroke)
+        }
+    }
+}

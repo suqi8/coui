@@ -14,6 +14,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import io.github.suqi8.coui.kmp.basic.FullPageStatementDefaults
+import io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled
+import io.github.suqi8.coui.kmp.effect.rememberPanelMaterial
 import io.github.suqi8.coui.kmp.layout.BottomSheetContentLayout
 import io.github.suqi8.coui.kmp.layout.BottomSheetDefaults
 import io.github.suqi8.coui.kmp.layout.UserStatementDialogContent
@@ -51,6 +53,10 @@ import io.github.suqi8.coui.kmp.utils.COUIPopupUtils.Companion.DialogLayout
  * @param onDismissRequest Invoked when the user presses back. When null, back is ignored.
  * @param onDismissFinished Invoked when the panel is completely dismissed.
  * @param renderInRootScaffold Whether to render the panel in the root (outermost) Scaffold.
+ * @param materialBlur Whether the panel takes the COUI 17 blurred window background (and its material
+ *   stroke) from [io.github.suqi8.coui.kmp.effect.LocalPanelMaterialBlur] when one is provided and
+ *   [backgroundModifier] is left at its default. Defaults to
+ *   [io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled].
  * @param materialStroke Whether to draw the COUI 17 material stroke of a blurred panel.
  * @param customContent Content replacing the logo, message and list (`setCustomView`).
  */
@@ -77,11 +83,19 @@ fun OverlayUserStatementDialog(
     onDismissFinished: (() -> Unit)? = null,
     renderInRootScaffold: Boolean = true,
     materialStroke: Boolean = false,
+    materialBlur: Boolean = LocalCOUIMaterialEffectEnabled.current,
     customContent: (@Composable () -> Unit)? = null,
 ) {
+    val panel = rememberPanelMaterial(
+        materialBlur = materialBlur,
+        spec = BottomSheetDefaults::materialBlurSpec,
+        backgroundModifier = backgroundModifier,
+        backgroundColor = backgroundColor,
+        materialStroke = materialStroke,
+    )
     BottomSheetContentLayout(
         show = show,
-        backgroundColor = backgroundColor,
+        backgroundColor = panel.backgroundColor,
         cornerRadius = BottomSheetDefaults.cornerRadius,
         sheetMaxWidth = BottomSheetDefaults.maxWidth,
         outsideMargin = BottomSheetDefaults.outsideMargin,
@@ -102,7 +116,7 @@ fun OverlayUserStatementDialog(
             }
         },
         modifier = modifier,
-        backgroundModifier = backgroundModifier,
+        backgroundModifier = panel.backgroundModifier,
         enableWindowDim = enableWindowDim,
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished,
@@ -111,7 +125,7 @@ fun OverlayUserStatementDialog(
         dismissOnClickOutside = false,
         draggable = false,
         enablePullUp = false,
-        materialStroke = materialStroke,
+        materialStroke = panel.materialStroke,
         showHeader = false,
     ) {
         UserStatementDialogContent(
