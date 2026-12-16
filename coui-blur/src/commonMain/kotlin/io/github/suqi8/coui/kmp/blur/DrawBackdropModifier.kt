@@ -4,6 +4,7 @@ package io.github.suqi8.coui.kmp.blur
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.setValue
@@ -37,6 +38,7 @@ import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateMeasurement
 import androidx.compose.ui.node.observeReads
 import androidx.compose.ui.node.requireGraphicsContext
+import androidx.compose.ui.node.traverseAncestors
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
@@ -254,7 +256,38 @@ private class DrawBackdropNode(
     DrawModifierNode,
     GlobalPositionAwareModifierNode,
     ObserverModifierNode,
-    CompositionLocalConsumerModifierNode {
+    CompositionLocalConsumerModifierNode,
+    BackdropCaptureObserver {
+
+    private var backdropAncestorsDirty = true
+    private var backdropAncestors: MutableList<GraphicsLayer>? = null
+
+    // Read in draw(): bumping it makes every graphics layer enclosing this node record again, which
+    // invalidateDraw() alone does not do for a layer the node is drawn into from outside.
+    private var drawVersion by mutableIntStateOf(0)
+
+    override fun invalidateBackdropAncestors() {
+        backdropAncestorsDirty = true
+        if (isAttached) drawVersion++
+    }
+
+    /** Whether [source] records a layout node above this one, i.e. captures this consumer too. */
+    private fun isCapturedByAncestor(source: LayerBackdrop): Boolean {
+        if (backdropAncestorsDirty) {
+            backdropAncestorsDirty = false
+            backdropAncestors?.clear()
+            traverseAncestors(LayerBackdropNode.Key) { ancestor ->
+                val captures = backdropAncestors ?: ArrayList<GraphicsLayer>().also { backdropAncestors = it }
+                captures.add((ancestor as LayerBackdropNode).graphicsLayer)
+                true
+            }
+        }
+        val captures = backdropAncestors ?: return false
+        for (index in captures.indices) {
+            if (captures[index] === source.graphicsLayer) return true
+        }
+        return false
+    }
 
     private val shapeProvider: ShapeProvider = ShapeProvider(shape)
 
@@ -264,6 +297,8 @@ private class DrawBackdropNode(
 
     private val effectScope = object : BackdropEffectScopeImpl() {
         override val shape: Shape get() = shapeProvider.innerShape
+
+        override fun isCapturedByAncestor(backdrop: LayerBackdrop): Boolean = this@DrawBackdropNode.isCapturedByAncestor(backdrop)
     }
 
     /** The node's graphics context; the (necessarily `inner`) [LevelTarget] reaches it through here. */
@@ -701,7 +736,9 @@ private class DrawBackdropNode(
     }
 
     override fun ContentDrawScope.draw() {
-        if (!enabled) {
+        @Suppress("UNUSED_EXPRESSION")
+        drawVersion
+        if (!enabled || (backdrop as? LayerBackdrop)?.shouldSkipSampling(effectScope) == true) {
             drawContent()
             return
         }
@@ -1015,6 +1052,7 @@ private class DrawBackdropNode(
     }
 
     override fun onAttach() {
+        backdropAncestorsDirty = true
         effectScope.runtimeShaderCache = currentValueOf(LocalRuntimeShaderCache)
         if (enabled) {
             primary.ensureMain()
@@ -1148,6 +1186,7 @@ private class DrawBackdropNode(
     }
 
     override fun onDetach() {
+        backdropAncestors?.clear()
         releaseGraphicsLayers()
         layoutCoordinates = null
     }

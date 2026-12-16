@@ -4,12 +4,17 @@ package io.github.suqi8.coui.kmp.blur
 
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.TraversableNode
+import androidx.compose.ui.node.TraversableNode.Companion.TraverseDescendantsAction
 import androidx.compose.ui.node.invalidateDraw
+import androidx.compose.ui.node.traverseDescendants
 import androidx.compose.ui.platform.InspectorInfo
+import io.github.suqi8.coui.kmp.blur.internal.activeBackdropRecordings
 import io.github.suqi8.coui.kmp.blur.internal.recordLayer
 
 /**
@@ -27,10 +32,7 @@ private class LayerBackdropElement(
     override fun create(): LayerBackdropNode = LayerBackdropNode(backdrop)
 
     override fun update(node: LayerBackdropNode) {
-        if (node.backdrop !== backdrop) {
-            node.backdrop.layerCoordinates = null
-            node.backdrop = backdrop
-        }
+        node.updateBackdrop(backdrop)
         node.invalidateDraw()
     }
 
@@ -48,15 +50,65 @@ private class LayerBackdropElement(
     override fun hashCode(): Int = backdrop.hashCode()
 }
 
-private class LayerBackdropNode(
-    var backdrop: LayerBackdrop,
+/**
+ * A backdrop consumer that remembers which capture layers enclose it; a capture node above it tells
+ * it to look again when it attaches or changes its layer.
+ */
+internal interface BackdropCaptureObserver : TraversableNode {
+    override val traverseKey: Any get() = Key
+
+    fun invalidateBackdropAncestors()
+
+    companion object {
+        val Key = Any()
+    }
+}
+
+internal class LayerBackdropNode(
+    backdrop: LayerBackdrop,
 ) : Modifier.Node(),
     DrawModifierNode,
-    GlobalPositionAwareModifierNode {
+    GlobalPositionAwareModifierNode,
+    TraversableNode {
+
+    override val traverseKey: Any get() = Key
+
+    var backdrop: LayerBackdrop = backdrop
+        private set
+
+    val graphicsLayer: GraphicsLayer get() = backdrop.graphicsLayer
+
+    fun updateBackdrop(backdrop: LayerBackdrop) {
+        if (this.backdrop === backdrop) return
+        val layerChanged = graphicsLayer !== backdrop.graphicsLayer
+        this.backdrop.layerCoordinates = null
+        this.backdrop = backdrop
+        if (layerChanged) invalidateBackdropDescendants()
+    }
+
+    override fun onAttach() {
+        sideEffect { invalidateBackdropDescendants() }
+    }
 
     override fun ContentDrawScope.draw() {
         drawContent()
-        recordLayer(backdrop.graphicsLayer) { backdrop.onDraw(this@draw) }
+        // Consumers drawn during the recording see that their backdrop is the one being recorded.
+        val recordings = activeBackdropRecordings
+        recordings.add(graphicsLayer)
+        try {
+            recordLayer(graphicsLayer) { backdrop.onDraw(this@draw) }
+        } finally {
+            recordings.removeAt(recordings.lastIndex)
+        }
+    }
+
+    private fun invalidateBackdropDescendants() {
+        // A queued side effect may run after the node has left the tree.
+        if (!isAttached) return
+        traverseDescendants(BackdropCaptureObserver.Key) { observer ->
+            (observer as BackdropCaptureObserver).invalidateBackdropAncestors()
+            TraverseDescendantsAction.ContinueTraversal
+        }
     }
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
@@ -66,6 +118,12 @@ private class LayerBackdropNode(
     }
 
     override fun onDetach() {
+        // The consumers below are no longer captured by this layer.
+        invalidateBackdropDescendants()
         backdrop.layerCoordinates = null
+    }
+
+    companion object {
+        val Key = Any()
     }
 }

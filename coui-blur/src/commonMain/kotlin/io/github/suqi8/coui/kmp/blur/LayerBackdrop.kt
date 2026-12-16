@@ -21,6 +21,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.Density
 import io.github.suqi8.coui.kmp.blur.internal.InverseLayerScope
+import io.github.suqi8.coui.kmp.blur.internal.activeBackdropRecordings
 
 private val DefaultOnDraw: ContentDrawScope.() -> Unit = { drawContent() }
 
@@ -69,6 +70,29 @@ class LayerBackdrop internal constructor(
         internal set
 
     private var inverseLayerScope: InverseLayerScope? = null
+    private var reportedSelfSampling = false
+
+    /**
+     * Whether a consumer must not sample this backdrop: it is drawn while this backdrop records,
+     * or it sits inside the content this backdrop captures. Either way it would sample a layer that
+     * contains itself (a feedback loop), so it draws without the backdrop instead.
+     */
+    internal fun shouldSkipSampling(scope: BackdropEffectScopeImpl?): Boolean {
+        if (!isRecording() && scope?.isCapturedByAncestor(this) != true) return false
+        if (!reportedSelfSampling) {
+            reportedSelfSampling = true
+            println("COUI: Skipping backdrop self-sampling. Place consumers outside the layerBackdrop capture.")
+        }
+        return true
+    }
+
+    private fun isRecording(): Boolean {
+        val recordings = activeBackdropRecordings
+        for (index in recordings.lastIndex downTo 0) {
+            if (recordings[index] === graphicsLayer) return true
+        }
+        return false
+    }
 
     override fun DrawScope.drawBackdrop(
         density: Density,
@@ -78,6 +102,7 @@ class LayerBackdrop internal constructor(
     ) {
         val coordinates = coordinates ?: return
         val layerCoordinates = layerCoordinates ?: return
+        if (shouldSkipSampling(density as? BackdropEffectScopeImpl)) return
 
         val offset = try {
             layerCoordinates.localPositionOf(coordinates)

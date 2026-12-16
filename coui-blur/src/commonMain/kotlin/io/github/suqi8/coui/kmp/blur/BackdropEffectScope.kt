@@ -147,6 +147,9 @@ internal abstract class BackdropEffectScopeImpl :
 
     var runtimeShaderCache: RuntimeShaderCache = RuntimeShaderCacheImpl()
 
+    /** Whether [backdrop] captures the content this consumer is part of. */
+    abstract fun isCapturedByAncestor(backdrop: LayerBackdrop): Boolean
+
     // Scratch reused across updateEffects(); X / Y axes are sequential and share buffers.
     internal val blurRawWeights: DoubleArray = DoubleArray(14)
     internal val blurParamOffsets: FloatArray = FloatArray(MAX_BLUR_TAPS)
