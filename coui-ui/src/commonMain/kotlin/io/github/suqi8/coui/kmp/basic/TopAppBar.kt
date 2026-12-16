@@ -335,10 +335,12 @@ fun SmallTopAppBar(
     bottomContent: @Composable () -> Unit = {},
 ) {
     SideEffect {
-        // Pin the bar: clamp scroll range to 0 so nested content still scrolls even when this bar
-        // shares a ScrollBehavior with a collapsible one. Guard against redundant writes.
+        // Pin the bar: clamp both the range and any offset a collapsible bar left behind so nested
+        // content still scrolls when they share a ScrollBehavior. Guard against redundant writes.
         scrollBehavior?.state?.let { state ->
             if (state.heightOffsetLimit != 0f) state.heightOffsetLimit = 0f
+            if (!state.pinnedBySmallTopAppBar) state.pinnedBySmallTopAppBar = true
+            if (state.heightOffset != 0f) state.heightOffset = 0f
         }
     }
 
@@ -476,9 +478,10 @@ class TopAppBarState(
      * The top app bar's height offset limit in pixels, which represents the limit that a top app
      * bar is allowed to collapse to.
      *
-     * Use this limit to coerce the [heightOffset] value when it's updated.
+     * Use this limit to coerce the [heightOffset] value when it's updated. Backed by snapshot
+     * state so readers such as the collapse fraction follow a limit measured after first layout.
      */
-    var heightOffsetLimit = initialHeightOffsetLimit
+    var heightOffsetLimit by mutableFloatStateOf(initialHeightOffsetLimit)
 
     /**
      * The top app bar's current height offset in pixels. This height offset is applied to the fixed
@@ -563,16 +566,23 @@ class TopAppBarState(
         /** The default [Saver] implementation for [TopAppBarState]. */
         val Saver: Saver<TopAppBarState, *> =
             listSaver(
-                save = { listOf(it.heightOffsetLimit, it.heightOffset, it.contentOffset) },
+                save = {
+                    listOf(it.heightOffsetLimit, it.heightOffset, it.contentOffset, it.pinnedBySmallTopAppBar)
+                },
                 restore = {
                     TopAppBarState(
-                        initialHeightOffsetLimit = it[0],
-                        initialHeightOffset = it[1],
-                        initialContentOffset = it[2],
-                    )
+                        initialHeightOffsetLimit = it[0] as Float,
+                        initialHeightOffset = it[1] as Float,
+                        initialContentOffset = it[2] as Float,
+                    ).apply {
+                        pinnedBySmallTopAppBar = it.getOrNull(3) as? Boolean ?: false
+                    }
                 },
             )
     }
+
+    /** Set while a [SmallTopAppBar] pins this state, so a collapsible bar taking it over can resync. */
+    internal var pinnedBySmallTopAppBar by mutableStateOf(false)
 
     private var _heightOffset = mutableFloatStateOf(initialHeightOffset)
 }
@@ -1146,7 +1156,15 @@ private fun TopAppBarLayout(
         { height: Int ->
             scrollBehavior?.state?.let { state ->
                 val limit = -height.toFloat()
-                if (state.heightOffsetLimit != limit) state.heightOffsetLimit = limit
+                if (state.heightOffsetLimit != limit) {
+                    state.heightOffsetLimit = limit
+                    // A pinned small bar keeps contentOffset while its own height stays fixed:
+                    // collapse at once if the content was already scrolled.
+                    if (state.pinnedBySmallTopAppBar) {
+                        state.heightOffset = if (state.contentOffset < 0f) limit else 0f
+                        state.pinnedBySmallTopAppBar = false
+                    }
+                }
             }
             Unit
         }
