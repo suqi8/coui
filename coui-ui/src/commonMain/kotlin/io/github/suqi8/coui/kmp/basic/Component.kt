@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.suqi8.coui.kmp.interfaces.HoldDownObserver
+import io.github.suqi8.coui.kmp.interfaces.InteractionLatch
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.utils.COUITouchSelectInteraction
 import io.github.suqi8.coui.kmp.utils.couiTouchFeedback
@@ -555,30 +556,15 @@ private fun BasicComponentSelectedObserver(
     selected: Boolean,
     interactionSource: MutableInteractionSource,
 ) {
-    val lock = remember(interactionSource) { BasicComponentSelectedLock() }
-    LaunchedEffect(selected, interactionSource) {
-        val current = lock.enter
-        if (selected && current == null) {
-            val enter = COUITouchSelectInteraction.Enter()
-            lock.enter = enter
-            interactionSource.emit(enter)
-        } else if (!selected && current != null) {
-            lock.enter = null
-            interactionSource.emit(COUITouchSelectInteraction.Exit(current))
-        }
+    val latch = remember(interactionSource) {
+        InteractionLatch(
+            interactionSource,
+            start = { COUITouchSelectInteraction.Enter() },
+            stop = { COUITouchSelectInteraction.Exit(it) },
+        )
     }
-    DisposableEffect(interactionSource) {
-        onDispose {
-            val current = lock.enter ?: return@onDispose
-            lock.enter = null
-            interactionSource.tryEmit(COUITouchSelectInteraction.Exit(current))
-        }
-    }
-}
-
-/** The [COUITouchSelectInteraction.Enter] a [BasicComponentSelectedObserver] has emitted and not yet ended. */
-private class BasicComponentSelectedLock {
-    var enter: COUITouchSelectInteraction.Enter? = null
+    // A row that is never selected (most of them) registers nothing.
+    if (selected || latch.isOn) SideEffect { latch.set(selected) }
 }
 
 /** The end red dot of a [BasicComponent]: the number it last showed and whether it is still in the tree. */
