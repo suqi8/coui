@@ -32,17 +32,31 @@ kotlin {
 // The frame benchmarks in desktopTest are slow, so they run only on request:
 //   ./gradlew :example:desktop:desktopTest -Pbenchmark
 //   ./gradlew :example:desktop:desktopTest -Pbenchmark -Pbenchmark.baseline=<an earlier summary.tsv>
+//   ./gradlew :example:desktop:desktopTest -Pbenchmark -Pbenchmark.jfr (records benchmark.jfr for profiling)
 // Results go to build/reports/benchmark/.
 val benchmarkRequested = providers.gradleProperty("benchmark").isPresent
 val benchmarkBaseline = providers.gradleProperty("benchmark.baseline").orElse("")
 val benchmarkReportDir = layout.buildDirectory.dir("reports/benchmark")
+val benchmarkJfr = providers.gradleProperty("benchmark.jfr").isPresent
 tasks.named<Test>("desktopTest") {
     enabled = benchmarkRequested
     outputs.upToDateWhen { false }
     maxHeapSize = "2g"
     jvmArgs("-Xms2g", "-XX:+UseParallelGC")
+    // Like a release app: assertions on would turn on the coroutines debug mode, whose stack traces
+    // on every cancellation dwarf the allocations being measured.
+    enableAssertions = false
+    systemProperty("kotlinx.coroutines.debug", "off")
     systemProperty("benchmark.reportDir", benchmarkReportDir.get().asFile.absolutePath)
     systemProperty("benchmark.baseline", benchmarkBaseline.get())
+    if (benchmarkJfr) {
+        val recording =
+            benchmarkReportDir
+                .get()
+                .file("benchmark.jfr")
+                .asFile.absolutePath
+        jvmArgs("-XX:StartFlightRecording=filename=$recording,settings=profile")
+    }
     testLogging {
         showStandardStreams = true
     }

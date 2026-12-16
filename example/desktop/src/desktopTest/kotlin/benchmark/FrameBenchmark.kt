@@ -105,6 +105,7 @@ fun benchmark(
         allocKbPerFrame = allocated / 1024.0 / sorted.size,
         composablesPerFrame = counter.total.toDouble() / countedFrames,
         topComposables = counter.top(TOP_COMPOSABLES),
+        topRoots = counter.topRoots(TOP_ROOTS),
     )
     result.report()
     return result
@@ -123,6 +124,8 @@ private fun List<Long>.percentile(p: Double): Double = this[((size - 1) * p).toI
 /** Counts the composable functions whose body ran (skipped ones are not traced), by source location. */
 private class ComposableCounter : CompositionTracer {
     private val counts = HashMap<String, Int>()
+    private val roots = HashMap<String, Int>()
+    private var depth = 0
     var total = 0
         private set
 
@@ -131,11 +134,20 @@ private class ComposableCounter : CompositionTracer {
     override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) {
         total++
         counts.merge(info, 1, Int::plus)
+        // The outermost body of a pass is the scope that was invalidated and recomposed.
+        if (depth == 0) roots.merge(info, 1, Int::plus)
+        depth++
     }
 
-    override fun traceEventEnd() = Unit
+    override fun traceEventEnd() {
+        depth--
+    }
 
-    fun top(n: Int): List<Pair<String, Int>> = counts.entries.sortedByDescending { it.value }.take(n).map { it.key to it.value }
+    fun top(n: Int): List<Pair<String, Int>> = counts.top(n)
+
+    fun topRoots(n: Int): List<Pair<String, Int>> = roots.top(n)
+
+    private fun Map<String, Int>.top(n: Int) = entries.sortedByDescending { it.value }.take(n).map { it.key to it.value }
 }
 
 class BenchmarkResult(
@@ -148,6 +160,7 @@ class BenchmarkResult(
     val allocKbPerFrame: Double,
     val composablesPerFrame: Double,
     val topComposables: List<Pair<String, Int>>,
+    val topRoots: List<Pair<String, Int>>,
 ) {
     private val columns: List<Double> get() = listOf(medianMs, p90Ms, p99Ms, maxMs, allocKbPerFrame, composablesPerFrame)
 
@@ -161,6 +174,8 @@ class BenchmarkResult(
                 val delta = baseline?.getOrNull(i)?.let { old -> "  (was ${old.fmt()}, ${percentChange(old, value)})" } ?: ""
                 appendLine("  ${column.padEnd(22)} ${value.fmt()}$delta")
             }
+            appendLine("  recomposed scopes (where each pass started), most frequent first:")
+            topRoots.forEach { (info, count) -> appendLine("    ${count.toString().padStart(7)}  $info") }
             appendLine("  composables run in one pass, most frequent first:")
             topComposables.forEach { (info, count) -> appendLine("    ${count.toString().padStart(7)}  $info") }
         }
@@ -197,3 +212,4 @@ class BenchmarkResult(
 }
 
 private const val TOP_COMPOSABLES = 30
+private const val TOP_ROOTS = 15
