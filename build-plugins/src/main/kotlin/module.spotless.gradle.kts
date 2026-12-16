@@ -64,12 +64,14 @@ spotless {
                     "ktlint_compose_modifier-naming" to "disabled",
                 ),
             )
-        licenseHeaderFile(copyrightFile, copyrightDelimiter)
+        // Ratcheting would otherwise rewrite the year of every header it touches; existing years stay.
+        licenseHeaderFile(copyrightFile, copyrightDelimiter).updateYearWithLatest(false)
     }
 
     kotlinGradle {
         target(fileTree(projectDir) { include("*.kts") })
         ktlint()
-        licenseHeaderFile(copyrightFile, copyrightDelimiter)
+        // Ratcheting would otherwise rewrite the year of every header it touches; existing years stay.
+        licenseHeaderFile(copyrightFile, copyrightDelimiter).updateYearWithLatest(false)
     }
 }
