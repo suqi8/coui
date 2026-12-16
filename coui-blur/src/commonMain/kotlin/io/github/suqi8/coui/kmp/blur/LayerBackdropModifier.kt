@@ -33,7 +33,6 @@ private class LayerBackdropElement(
 
     override fun update(node: LayerBackdropNode) {
         node.updateBackdrop(backdrop)
-        node.invalidateDraw()
     }
 
     override fun InspectorInfo.inspectableProperties() {
@@ -73,17 +72,18 @@ internal class LayerBackdropNode(
 
     override val traverseKey: Any get() = Key
 
-    var backdrop: LayerBackdrop = backdrop
-        private set
+    private var backdrop: LayerBackdrop = backdrop
 
     val graphicsLayer: GraphicsLayer get() = backdrop.graphicsLayer
 
     fun updateBackdrop(backdrop: LayerBackdrop) {
-        if (this.backdrop === backdrop) return
-        val layerChanged = graphicsLayer !== backdrop.graphicsLayer
-        this.backdrop.layerCoordinates = null
-        this.backdrop = backdrop
-        if (layerChanged) invalidateBackdropDescendants()
+        if (this.backdrop !== backdrop) {
+            val layerChanged = graphicsLayer !== backdrop.graphicsLayer
+            this.backdrop.layerCoordinates = null
+            this.backdrop = backdrop
+            if (layerChanged) invalidateBackdropDescendants()
+        }
+        invalidateDraw()
     }
 
     override fun onAttach() {
