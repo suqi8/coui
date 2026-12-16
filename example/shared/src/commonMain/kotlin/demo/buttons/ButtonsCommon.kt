@@ -44,7 +44,10 @@ internal enum class StageBackground(val label: StringResource) {
     /** The plain card surface. */
     Plain(Res.string.demo_buttons_stage_card),
 
-    /** The theme primary colour, for the transparent button types. */
+    /**
+     * The theme primary colour, for the transparent button types. It is recorded and provided as
+     * [LocalMaterialBackdrop] too: COUI 17 always blurs what lies behind a material button.
+     */
     Accent(Res.string.demo_buttons_stage_color),
 
     /**
@@ -55,8 +58,8 @@ internal enum class StageBackground(val label: StringResource) {
 }
 
 /**
- * A preview stage for buttons over a [StageBackground]. The image stage records `blur_test_bg`
- * into a layer backdrop (a sibling of the content) and provides it to [content] through
+ * A preview stage for buttons over a [StageBackground]. The colour and image stages record their
+ * background into a layer backdrop (a sibling of the content) and provide it to [content] through
  * [LocalMaterialBackdrop].
  *
  * @param background What the content is laid over.
@@ -76,12 +79,20 @@ internal fun ButtonStage(
     val backdrop = rememberLayerBackdrop()
     val provider = rememberMaterialBackdropProvider(backdrop)
     val isImage = background == StageBackground.Photo
+    val recorded = background != StageBackground.Plain
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(cornerRadius))
-            .then(if (background == StageBackground.Accent) Modifier.background(COUITheme.colorScheme.primary) else Modifier),
+            .clip(RoundedCornerShape(cornerRadius)),
     ) {
+        if (background == StageBackground.Accent) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .layerBackdrop(backdrop)
+                    .background(COUITheme.colorScheme.primary),
+            )
+        }
         if (isImage) {
             Image(
                 painter = painterResource(Res.drawable.blur_test_bg),
@@ -92,7 +103,7 @@ internal fun ButtonStage(
                 contentScale = ContentScale.Crop,
             )
         }
-        CompositionLocalProvider(LocalMaterialBackdrop provides if (isImage) provider else LocalMaterialBackdrop.current) {
+        CompositionLocalProvider(LocalMaterialBackdrop provides if (recorded) provider else LocalMaterialBackdrop.current) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

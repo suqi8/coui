@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package demo.buttons
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -25,7 +23,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -382,22 +379,24 @@ private fun LazyListScope.buttonPage() {
     }
     // The small size tier, and the transparent type laid over a coloured backdrop.
     variant(key = "small", title = Res.string.demo_button_variant_small) {
-        Row(
-            modifier = Modifier
-                .padding(16.dp)
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(COUITheme.colorScheme.primary)
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ButtonStage(
+            background = StageBackground.Accent,
+            modifier = Modifier.padding(16.dp),
+            cornerRadius = 16.dp,
+            contentPadding = PaddingValues(12.dp),
         ) {
-            SmallTextButton(text = stringResource(Res.string.common_small))
-            SmallTextButton(
-                text = stringResource(Res.string.demo_button_transparent),
-                colors = ButtonDefaults.textButtonColorsTransparent(),
-                material = ButtonMaterial.Transparent,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                SmallTextButton(text = stringResource(Res.string.common_small))
+                SmallTextButton(
+                    text = stringResource(Res.string.demo_button_transparent),
+                    colors = ButtonDefaults.textButtonColorsTransparent(),
+                    material = ButtonMaterial.Transparent,
+                )
+            }
         }
     }
     // The desc-type button at the medium single-button width.
