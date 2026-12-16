@@ -290,6 +290,10 @@ The **input source** and its **semantics differ per platform** — the runtime n
 | Desktop | `ESC` key | **Discrete**, non-interactive: a key press triggers a single commit straight into the convergence spring (no per-finger progress) |
 | Web | Custom source | **Caller-defined**: you feed the same back stream from your own trigger (e.g. browser back button / custom button); semantics are whatever the source provides |
 
+::: tip Android 17 / ColorOS 17
+Android 17 lets a window generate its own back progress from the touches it receives, and stops the system from sending progress to that window. ColorOS 17 still intercepts the edge swipe before the window sees it, so without a fix every gesture reports a progress of 0 and the page does not follow the finger. `COUITheme` returns the window it runs in to the system-generated progress, so no setup is needed; a window composed outside a `COUITheme` (for example a `Dialog` whose content does not wrap one) keeps the platform behavior.
+:::
+
 ## Save and restore
 
 `rememberNavBackStack` persists the stack via `rememberSaveable` and a `kotlinx.serialization`-based saver.

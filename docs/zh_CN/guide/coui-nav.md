@@ -290,6 +290,10 @@ NavDisplay(
 | Desktop | `ESC` 键 | **离散**、非交互：按键触发一次性 commit 直接进入收敛弹簧（无逐帧跟手 progress） |
 | Web | 自定义来源 | **由调用方定义**：从你自己的触发源（如浏览器返回键 / 自定义按钮）喂入同一返回流；语义取决于来源 |
 
+::: tip Android 17 / ColorOS 17
+Android 17 允许窗口根据自己收到的触摸自行计算返回进度，并因此不再由系统向该窗口发送进度；而 ColorOS 17 仍在系统层拦截边缘滑动，窗口收不到触摸。不做处理时，每次手势的进度都恒为 0，页面不跟手。`COUITheme` 会把所在窗口恢复为由系统发送进度，无需额外配置；不在 `COUITheme` 内组合的窗口（例如内容没有包一层 `COUITheme` 的 `Dialog`）保持平台默认行为。
+:::
+
 ## 保存与恢复
 
 `rememberNavBackStack` 经 `rememberSaveable` + 基于 `kotlinx.serialization` 的 Saver 持久化返回栈。
