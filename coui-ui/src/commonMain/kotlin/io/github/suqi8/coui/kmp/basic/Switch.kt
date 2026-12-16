@@ -3,6 +3,7 @@
 package io.github.suqi8.coui.kmp.basic
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.SpringSpec
@@ -10,9 +11,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.HoverInteraction
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.size
@@ -106,8 +108,6 @@ fun Switch(
     val currentOnCheckedChange by rememberUpdatedState(onCheckedChange)
     val currentChecked by rememberUpdatedState(checked)
     val interactionSource = remember { MutableInteractionSource() }
-    val isSourcePressed by interactionSource.collectIsPressedAsState()
-    val isHovered by interactionSource.collectIsHoveredAsState()
     val scope = rememberCoroutineScope()
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
@@ -118,6 +118,8 @@ fun Switch(
     val couiLoadingEasing = remember { CubicBezierEasing(0.3f, 0f, 0.1f, 1f) }
 
     val motion = remember { SwitchMotionState(if (checked) 1f else 0f) }
+    // One collector for the press and hover interactions, instead of a state collector for each.
+    LaunchedEffect(interactionSource) { motion.trackInteractions(interactionSource) }
 
     // COUISwitch.animateWhenStateChanged(): the toggle spring, retargeted (velocity kept) when the
     // state flips again mid-flight. Also springs the thumb back when a drag settled on a state the
@@ -139,14 +141,10 @@ fun Switch(
     // its TYPE_SWITCH touch spotlight (and the thumb fade and rim glow tied to it) switched off:
     // updateShouldDrawSpotlight() always sets mShouldDrawSpotlight = false, so the press mask on
     // the track below is the only press feedback.
-    val pressed = enabled && (motion.isPressed || isSourcePressed)
-    LaunchedEffect(pressed) {
-        motion.pressProgress.animateTo(if (pressed) 1f else 0f, SwitchMotion.StateEffectSpring)
-    }
-    val hovered = enabled && isHovered
-    LaunchedEffect(hovered) {
-        motion.hoverProgress.animateTo(if (hovered) 1f else 0f, SwitchMotion.StateEffectSpring)
-    }
+    val pressed = enabled && (motion.isPressed || motion.isSourcePressed)
+    LaunchedEffect(pressed) { motion.pressProgress.settleTo(if (pressed) 1f else 0f) }
+    val hovered = enabled && motion.isHovered
+    LaunchedEffect(hovered) { motion.hoverProgress.settleTo(if (hovered) 1f else 0f) }
 
     // COUISwitch.drawOuterCircle(): the thumb colour follows the checked state without a transition.
     val thumbColor = if (checked) colors.checkedThumbColor(enabled) else colors.uncheckedThumbColor(enabled)
@@ -175,7 +173,10 @@ fun Switch(
             }
         } else {
             thumbScale.snapTo(1f)
-            loadingAlpha.animateTo(0f, tween(durationMillis = 100, easing = couiLoadingEasing))
+            // At rest already (the usual first composition): no fade to run.
+            if (loadingAlpha.value != 0f || loadingAlpha.isRunning) {
+                loadingAlpha.animateTo(0f, tween(durationMillis = 100, easing = couiLoadingEasing))
+            }
         }
     }
 
@@ -353,6 +354,12 @@ fun Switch(
     }
 }
 
+/** Springs a state layer to [target]; nothing runs when it already rests there. */
+private suspend fun Animatable<Float, AnimationVector1D>.settleTo(target: Float) {
+    if (value == target && !isRunning) return
+    animateTo(target, SwitchMotion.StateEffectSpring)
+}
+
 /**
  * The thumb motion of a [Switch]: `COUISwitch.mCircleTranslation` expressed as the checked fraction
  * (0 = off end, 1 = on end, independent of the layout direction), plus the gesture flags.
@@ -368,6 +375,29 @@ private class SwitchMotionState(initialFraction: Float) {
 
     /** A pointer is down on the switch (the press layer stays up for the whole drag). */
     var isPressed by mutableStateOf(false)
+
+    /** The interaction source reports a press (the toggleable's tap). */
+    var isSourcePressed by mutableStateOf(false)
+
+    /** The interaction source reports a hover. */
+    var isHovered by mutableStateOf(false)
+
+    suspend fun trackInteractions(source: InteractionSource) {
+        val presses = ArrayList<PressInteraction.Press>()
+        val hovers = ArrayList<HoverInteraction.Enter>()
+        source.interactions.collect { interaction ->
+            when (interaction) {
+                is PressInteraction.Press -> presses += interaction
+                is PressInteraction.Release -> presses -= interaction.press
+                is PressInteraction.Cancel -> presses -= interaction.press
+                is HoverInteraction.Enter -> hovers += interaction
+                is HoverInteraction.Exit -> hovers -= interaction.enter
+                else -> return@collect
+            }
+            isSourcePressed = presses.isNotEmpty()
+            isHovered = hovers.isNotEmpty()
+        }
+    }
 
     /** `mIsAttachAnimRunning`: the post-drag spring runs and new touches are ignored. */
     var isAttaching = false
