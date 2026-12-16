@@ -56,6 +56,7 @@ fun COUITheme(
         LocalOverscrollFactory provides COUIOverscrollFactory,
         LocalTextSelectionColors provides rememberCOUITextSelectionColors(couiColors),
     ) {
+        PlatformBackProgressSource()
         content()
     }
 }
@@ -102,6 +103,7 @@ fun COUITheme(
         LocalOverscrollFactory provides COUIOverscrollFactory,
         LocalTextSelectionColors provides rememberCOUITextSelectionColors(couiColors),
     ) {
+        PlatformBackProgressSource()
         content()
     }
 }
