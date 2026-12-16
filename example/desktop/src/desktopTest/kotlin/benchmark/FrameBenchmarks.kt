@@ -38,4 +38,24 @@ class FrameBenchmarks {
     fun listPopupToggle() {
         benchmark("listPopupToggle") { ListPopupToggle() }
     }
+
+    /** First frame of pages that dropped the most frames when opened on a phone. */
+    @Test
+    fun pageOpen() {
+        DEMO_PAGES.forEach { id -> benchmark("open_$id") { PageOpen { DemoPage(id) } } }
+    }
+
+    private companion object {
+        val DEMO_PAGES = listOf(
+            "date_time_picker",
+            "context_menu",
+            "badge",
+            "marquee_text",
+            "loading_button",
+            "install_load_progress",
+            "camera_lens_bar",
+            "empty_state",
+            "color_picker",
+        )
+    }
 }

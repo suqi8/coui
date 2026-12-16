@@ -29,7 +29,11 @@ abstract class Scenario {
 }
 
 /** Plays a script over a [BenchScene] and keeps what each frame cost. */
-class Driver internal constructor(private val scene: BenchScene, private val sink: (FrameCost) -> Unit) {
+class Driver internal constructor(
+    private val scene: BenchScene,
+    private val tracer: CompositionTracer?,
+    private val sink: (FrameCost) -> Unit,
+) {
     val widthDp: Float get() = scene.widthDp.toFloat()
     val heightDp: Float get() = scene.heightDp.toFloat()
 
@@ -53,6 +57,16 @@ class Driver internal constructor(private val scene: BenchScene, private val sin
                     if (i == frames) scene.touch(PointerEventType.Release, x, y)
                 },
             )
+        }
+    }
+
+    /** Renders the frames of [block] without measuring or counting them. */
+    fun unmeasured(block: Driver.() -> Unit) {
+        if (tracer != null) Composer.setTracer(null)
+        try {
+            Driver(scene, tracer = null) {}.block()
+        } finally {
+            if (tracer != null) Composer.setTracer(tracer)
         }
     }
 
@@ -89,7 +103,7 @@ fun benchmark(
     val counter = ComposableCounter()
     var countedFrames = 0
     try {
-        play(scenario(), beforeScript = { Composer.setTracer(counter) }) { countedFrames++ }
+        play(scenario(), tracer = counter) { countedFrames++ }
     } finally {
         Composer.setTracer(null)
     }
@@ -106,16 +120,17 @@ fun benchmark(
         composablesPerFrame = counter.total.toDouble() / countedFrames,
         topComposables = counter.top(TOP_COMPOSABLES),
         topRoots = counter.topRoots(TOP_ROOTS),
+        topLibrary = counter.topInclusive(TOP_LIBRARY),
     )
     result.report()
     return result
 }
 
-private fun play(scenario: Scenario, beforeScript: () -> Unit = {}, sink: (FrameCost) -> Unit) {
+private fun play(scenario: Scenario, tracer: CompositionTracer? = null, sink: (FrameCost) -> Unit) {
     BenchScene { scenario.Content() }.use { scene ->
         repeat(scenario.settleFrames) { scene.frame() }
-        beforeScript()
-        with(scenario) { Driver(scene, sink).script() }
+        if (tracer != null) Composer.setTracer(tracer)
+        with(scenario) { Driver(scene, tracer, sink).script() }
     }
 }
 
@@ -125,7 +140,9 @@ private fun List<Long>.percentile(p: Double): Double = this[((size - 1) * p).toI
 private class ComposableCounter : CompositionTracer {
     private val counts = HashMap<String, Int>()
     private val roots = HashMap<String, Int>()
-    private var depth = 0
+    private val stack = ArrayList<String>()
+    private val inclusive = HashMap<String, Int>()
+    private val seen = HashSet<String>()
     var total = 0
         private set
 
@@ -135,17 +152,25 @@ private class ComposableCounter : CompositionTracer {
         total++
         counts.merge(info, 1, Int::plus)
         // The outermost body of a pass is the scope that was invalidated and recomposed.
-        if (depth == 0) roots.merge(info, 1, Int::plus)
-        depth++
+        if (stack.isEmpty()) roots.merge(info, 1, Int::plus)
+        stack += info
+        // Charges this body to every library composable it runs under, each once.
+        seen.clear()
+        for (frame in stack) {
+            if (frame.startsWith(LIBRARY_PREFIX) && seen.add(frame)) inclusive.merge(frame, 1, Int::plus)
+        }
     }
 
     override fun traceEventEnd() {
-        depth--
+        stack.removeAt(stack.lastIndex)
     }
 
     fun top(n: Int): List<Pair<String, Int>> = counts.top(n)
 
     fun topRoots(n: Int): List<Pair<String, Int>> = roots.top(n)
+
+    /** Library composables by the bodies run in their subtree, with how often each ran itself. */
+    fun topInclusive(n: Int): List<Triple<String, Int, Int>> = inclusive.entries.sortedByDescending { it.value }.take(n).map { Triple(it.key, it.value, counts[it.key] ?: 0) }
 
     private fun Map<String, Int>.top(n: Int) = entries.sortedByDescending { it.value }.take(n).map { it.key to it.value }
 }
@@ -161,6 +186,7 @@ class BenchmarkResult(
     val composablesPerFrame: Double,
     val topComposables: List<Pair<String, Int>>,
     val topRoots: List<Pair<String, Int>>,
+    val topLibrary: List<Triple<String, Int, Int>>,
 ) {
     private val columns: List<Double> get() = listOf(medianMs, p90Ms, p99Ms, maxMs, allocKbPerFrame, composablesPerFrame)
 
@@ -176,6 +202,11 @@ class BenchmarkResult(
             }
             appendLine("  recomposed scopes (where each pass started), most frequent first:")
             topRoots.forEach { (info, count) -> appendLine("    ${count.toString().padStart(7)}  $info") }
+            appendLine("  library composables by bodies run in their subtree (calls, subtree per call):")
+            topLibrary.forEach { (info, subtree, calls) ->
+                val perCall = if (calls == 0) "" else String.format(Locale.ROOT, "%7.1f", subtree.toDouble() / calls)
+                appendLine("    ${subtree.toString().padStart(7)}  ${calls.toString().padStart(5)}  $perCall  $info")
+            }
             appendLine("  composables run in one pass, most frequent first:")
             topComposables.forEach { (info, count) -> appendLine("    ${count.toString().padStart(7)}  $info") }
         }
@@ -213,3 +244,5 @@ class BenchmarkResult(
 
 private const val TOP_COMPOSABLES = 70
 private const val TOP_ROOTS = 15
+private const val TOP_LIBRARY = 40
+private const val LIBRARY_PREFIX = "io.github.suqi8.coui.kmp."

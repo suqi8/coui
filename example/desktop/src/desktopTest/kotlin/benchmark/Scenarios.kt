@@ -18,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.AppSettings
 import app.LocalAppSettings
+import catalog.DemoCatalog
+import catalog.DemoHostPage
 import io.github.suqi8.coui.kmp.basic.Card
 import io.github.suqi8.coui.kmp.basic.CardListGroup
 import io.github.suqi8.coui.kmp.basic.DropdownImpl
@@ -242,6 +244,30 @@ class ListPopupToggle : Scenario() {
     override fun Driver.script() = toggle(times = 4) { show = it }
 }
 
+/**
+ * Composes [page] from nothing [PAGE_OPENS] times. Only the frame that first composes, measures and
+ * draws the page is measured; closing it and the frames after are not.
+ */
+class PageOpen(private val page: @Composable () -> Unit) : Scenario() {
+    private var shown by mutableStateOf(false)
+
+    @Composable
+    override fun Content() = BenchApp { if (shown) page() }
+
+    override fun Driver.script() = repeat(PAGE_OPENS) {
+        step { shown = true }
+        unmeasured {
+            frames(2)
+            step { shown = false }
+            frames(2)
+        }
+    }
+}
+
+/** A demo page of the example catalog, the way the catalog pushes it. */
+@Composable
+fun DemoPage(id: String) = DemoHostPage(demo = checkNotNull(DemoCatalog.byId(id)) { "No demo $id" }, onBack = {})
+
 /** Shows ([set] true) and hides an overlay [times] times, letting each animation finish. */
 private fun Driver.toggle(times: Int = 3, set: (Boolean) -> Unit) {
     repeat(times) {
@@ -271,4 +297,5 @@ private fun LazyListScope.filler() {
 private const val SECTIONS = 12
 private const val LONG_LIST_ROWS = 400
 private const val POPUP_ROWS = 6
+private const val PAGE_OPENS = 4
 private val DROPDOWN_ITEMS = listOf("Small", "Medium", "Large")
