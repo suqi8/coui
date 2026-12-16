@@ -2,26 +2,32 @@
 // SPDX-License-Identifier: Apache-2.0
 package io.github.suqi8.coui.kmp.effect
 
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.FocusInteraction
 import androidx.compose.foundation.interaction.InteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.invalidateDraw
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.suqi8.coui.kmp.theme.COUITheme
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.launch
 
 /** Defaults for [couiFocusStroke]. */
 object COUIFocusStrokeDefaults {
@@ -65,28 +71,147 @@ fun Modifier.couiFocusStroke(
     inner: Boolean = false,
     color: Color = COUITheme.colorScheme.focusOutline,
     strokeWidth: Dp = COUIFocusStrokeDefaults.StrokeWidth,
-): Modifier {
-    val focused by interactionSource.collectIsFocusedAsState()
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(enabled, focused) {
-        if (!enabled) {
-            progress.snapTo(0f)
-        } else {
-            progress.animateTo(if (focused) 1f else 0f, FocusStrokeSpring)
+): Modifier = this then FocusStrokeElement(interactionSource, shape, enabled, inner, color, strokeWidth)
+
+private data class FocusStrokeElement(
+    val interactionSource: InteractionSource,
+    val shape: Shape,
+    val enabled: Boolean,
+    val inner: Boolean,
+    val color: Color,
+    val strokeWidth: Dp,
+) : ModifierNodeElement<FocusStrokeNode>() {
+    override fun create() = FocusStrokeNode(interactionSource, shape, enabled, inner, color, strokeWidth)
+
+    override fun update(node: FocusStrokeNode) = node.update(interactionSource, shape, enabled, inner, color, strokeWidth)
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "couiFocusStroke"
+        properties["interactionSource"] = interactionSource
+        properties["shape"] = shape
+        properties["enabled"] = enabled
+        properties["inner"] = inner
+        properties["color"] = color
+        properties["strokeWidth"] = strokeWidth
+    }
+}
+
+/**
+ * Follows the focus interactions of its source and draws the ring. A node rather than composed
+ * state, so a component that is never focused costs no composition and no animation.
+ */
+private class FocusStrokeNode(
+    private var interactionSource: InteractionSource,
+    private var shape: Shape,
+    private var enabled: Boolean,
+    private var inner: Boolean,
+    private var color: Color,
+    private var strokeWidth: Dp,
+) : Modifier.Node(),
+    DrawModifierNode {
+    private var focused = false
+    private var alpha = 0f
+    private var velocity = 0f
+    private var animation: Job? = null
+
+    private var outline: Path? = null
+    private var outlineSize = Size.Unspecified
+    private var outlineDirection: LayoutDirection? = null
+    private var outlineDensity = 0f
+
+    override fun onAttach() {
+        collectFocus()
+    }
+
+    override fun onDetach() {
+        // The node scope cancels the collector and the animation.
+        animation = null
+        focused = false
+        alpha = 0f
+        velocity = 0f
+    }
+
+    fun update(
+        interactionSource: InteractionSource,
+        shape: Shape,
+        enabled: Boolean,
+        inner: Boolean,
+        color: Color,
+        strokeWidth: Dp,
+    ) {
+        if (this.shape != shape || this.inner != inner) outline = null
+        this.shape = shape
+        this.inner = inner
+        this.color = color
+        this.strokeWidth = strokeWidth
+        if (this.interactionSource != interactionSource) {
+            this.interactionSource = interactionSource
+            focused = false
+            if (isAttached) {
+                coroutineScope.coroutineContext.cancelChildren()
+                animation = null
+                collectFocus()
+            }
+        }
+        this.enabled = enabled
+        retarget()
+        invalidateDraw()
+    }
+
+    private fun collectFocus() {
+        val source = interactionSource
+        coroutineScope.launch {
+            val focuses = ArrayList<FocusInteraction.Focus>()
+            source.interactions.collect { interaction ->
+                when (interaction) {
+                    is FocusInteraction.Focus -> focuses += interaction
+                    is FocusInteraction.Unfocus -> focuses -= interaction.focus
+                    else -> return@collect
+                }
+                focused = focuses.isNotEmpty()
+                retarget()
+            }
         }
     }
-    return this.drawWithCache {
-        val path = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
-        val stroke = Stroke(width = strokeWidth.toPx() * 2f)
-        val clipOp = if (inner) ClipOp.Intersect else ClipOp.Difference
-        onDrawWithContent {
-            drawContent()
-            val alpha = progress.value
-            if (alpha > 0f) {
-                clipPath(path, clipOp) {
-                    drawPath(path = path, color = color, alpha = alpha.coerceIn(0f, 1f), style = stroke)
-                }
+
+    // The ring fades on the spring, and is cleared at once when the component is disabled.
+    private fun retarget() {
+        if (!isAttached) return
+        if (!enabled) {
+            animation?.cancel()
+            animation = null
+            if (alpha != 0f) {
+                alpha = 0f
+                velocity = 0f
+                invalidateDraw()
             }
+            return
+        }
+        val target = if (focused) 1f else 0f
+        if (alpha == target && animation?.isActive != true) return
+        animation?.cancel()
+        animation = coroutineScope.launch {
+            animate(alpha, target, velocity, FocusStrokeSpring) { value, speed ->
+                alpha = value
+                velocity = speed
+                invalidateDraw()
+            }
+        }
+    }
+
+    override fun ContentDrawScope.draw() {
+        drawContent()
+        val ringAlpha = alpha.coerceIn(0f, 1f)
+        if (ringAlpha <= 0f) return
+        val path = outline?.takeIf { outlineSize == size && outlineDirection == layoutDirection && outlineDensity == density }
+            ?: Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@draw)) }.also {
+                outline = it
+                outlineSize = size
+                outlineDirection = layoutDirection
+                outlineDensity = density
+            }
+        clipPath(path, if (inner) ClipOp.Intersect else ClipOp.Difference) {
+            drawPath(path = path, color = color, alpha = ringAlpha, style = Stroke(width = strokeWidth.toPx() * 2f))
         }
     }
 }
