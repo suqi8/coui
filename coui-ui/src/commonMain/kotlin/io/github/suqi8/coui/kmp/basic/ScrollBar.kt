@@ -298,31 +298,21 @@ private fun ScrollBar(
     val minThumbPx = with(density) { thumbMinLength.toPx() }
     val coroutineScope = rememberCoroutineScope()
 
-    val beforeTrackPaddingPx = with(density) {
-        if (isVertical) {
-            trackPadding.calculateTopPadding()
-                .toPx()
-        } else {
-            trackPadding.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr).toPx()
-        }
-    }
-    val afterTrackPaddingPx = with(density) {
-        if (isVertical) {
-            trackPadding.calculateBottomPadding()
-                .toPx()
-        } else {
-            trackPadding.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr).toPx()
-        }
-    }
-    val totalTrackPaddingPx = beforeTrackPaddingPx + afterTrackPaddingPx
-
-    var containerSize by remember { mutableIntStateOf(0) }
-
     val sliderAdapter = remember(adapter, minThumbPx, reverseLayout, isVertical, coroutineScope) {
         SliderAdapter(adapter, 0, minThumbPx, reverseLayout, isVertical, coroutineScope)
     }
-    LaunchedEffect(containerSize, totalTrackPaddingPx) {
-        sliderAdapter.trackSize = (containerSize - totalTrackPaddingPx.fastRoundToInt()).coerceAtLeast(0)
+    // The track padding is read while measuring, not here: a Scaffold content padding follows the
+    // top bar, so reading it in composition would recompose the bar on every collapsing frame.
+    val onMeasured: (containerSize: Int) -> Unit = { containerSize ->
+        with(density) {
+            val before = if (isVertical) trackPadding.calculateTopPadding() else trackPadding.calculateLeftPadding(LayoutDirection.Ltr)
+            val after = if (isVertical) trackPadding.calculateBottomPadding() else trackPadding.calculateRightPadding(LayoutDirection.Ltr)
+            // Only written here: reading them back would subscribe the measure pass to its own writes.
+            val paddingPx = before.toPx() + after.toPx()
+            sliderAdapter.trackStartPx = before.toPx()
+            sliderAdapter.trackPaddingPx = paddingPx
+            sliderAdapter.trackSize = (containerSize - paddingPx.fastRoundToInt()).coerceAtLeast(0)
+        }
     }
 
     // A mouse over the thumb strip (not the whole bar, which may span the content).
@@ -372,14 +362,14 @@ private fun ScrollBar(
 
     val measurePolicy = if (isVertical) {
         verticalMeasurePolicy(
-            setContainerSize = { containerSize = it },
+            onMeasured = onMeasured,
             density = density,
             endPadding = endPadding,
             thumbWidth = thumbWidth,
         )
     } else {
         horizontalMeasurePolicy(
-            setContainerSize = { containerSize = it },
+            onMeasured = onMeasured,
             density = density,
             endPadding = endPadding,
             thumbWidth = thumbWidth,
@@ -391,7 +381,7 @@ private fun ScrollBar(
         modifier = modifier
             // COUIScrollBar lives inside the scrolled view and only takes a touch that lands on the
             // shown thumb (onInterceptTouchEvent); the content below keeps every other touch.
-            .scrollBarPointerInput(isVertical, sliderAdapter, beforeTrackPaddingPx, rtl) {
+            .scrollBarPointerInput(isVertical, sliderAdapter, rtl) {
                 val touchTargetPx = ScrollBarDefaults.TouchTargetWidth.toPx()
                 fun inStrip(position: Offset): Boolean = when {
                     !isVertical -> position.y >= size.height - touchTargetPx
@@ -421,7 +411,7 @@ private fun ScrollBar(
                         // The hit area is the whole thumb rect, its 8dp / 16dp margins included.
                         val thumbRange = sliderAdapter.thumbPixelRange
                         val touchPos = if (isVertical) down.position.y else down.position.x
-                        val adjustedTouchPos = touchPos - beforeTrackPaddingPx
+                        val adjustedTouchPos = touchPos - sliderAdapter.trackStartPx
                         if (adjustedTouchPos < thumbRange.first || adjustedTouchPos > thumbRange.last) {
                             return@awaitEachGesture
                         }
@@ -452,8 +442,11 @@ private fun ScrollBar(
                 }
             }
             .drawBehind {
-                if (containerSize == 0 || opacity <= 0f) return@drawBehind
+                if (opacity <= 0f) return@drawBehind
+                // Also true before the bar is measured, while the track size is still 0.
                 if (sliderAdapter.thumbSize >= sliderAdapter.trackSize) return@drawBehind
+                val beforeTrackPaddingPx = sliderAdapter.trackStartPx
+                val totalTrackPaddingPx = sliderAdapter.trackPaddingPx
 
                 val thumbWidthPx = currentThumbWidth.toPx()
                 val endPaddingPx = currentEndPadding.toPx()
@@ -544,12 +537,12 @@ private class ScrollBarFadeOut(
 // A bar given a wider minimum (Modifier.matchParentSize over the content) fills it and keeps its
 // thumb at the end edge, instead of being centred by the layout at its own strip width.
 private fun verticalMeasurePolicy(
-    setContainerSize: (Int) -> Unit,
+    onMeasured: (containerSize: Int) -> Unit,
     density: androidx.compose.ui.unit.Density,
     endPadding: Dp,
     thumbWidth: Dp,
 ) = androidx.compose.ui.layout.MeasurePolicy { _, constraints ->
-    setContainerSize(constraints.maxHeight)
+    onMeasured(constraints.maxHeight)
     val width = with(density) {
         (thumbWidth + endPadding * 2).roundToPx()
     }.coerceIn(constraints.minWidth, constraints.maxWidth)
@@ -557,12 +550,12 @@ private fun verticalMeasurePolicy(
 }
 
 private fun horizontalMeasurePolicy(
-    setContainerSize: (Int) -> Unit,
+    onMeasured: (containerSize: Int) -> Unit,
     density: androidx.compose.ui.unit.Density,
     endPadding: Dp,
     thumbWidth: Dp,
 ) = androidx.compose.ui.layout.MeasurePolicy { _, constraints ->
-    setContainerSize(constraints.maxWidth)
+    onMeasured(constraints.maxWidth)
     val height = with(density) {
         (thumbWidth + endPadding * 2).roundToPx()
     }.coerceIn(constraints.minHeight, constraints.maxHeight)
@@ -579,15 +572,13 @@ private fun Modifier.scrollBarPointerInput(
     key1: Any?,
     key2: Any?,
     key3: Any?,
-    key4: Any?,
     block: suspend PointerInputScope.() -> Unit,
-): Modifier = this then ScrollBarPointerInputElement(key1, key2, key3, key4, block)
+): Modifier = this then ScrollBarPointerInputElement(key1, key2, key3, block)
 
 private class ScrollBarPointerInputElement(
     private val key1: Any?,
     private val key2: Any?,
     private val key3: Any?,
-    private val key4: Any?,
     private val block: suspend PointerInputScope.() -> Unit,
 ) : ModifierNodeElement<ScrollBarPointerInputNode>() {
     override fun create(): ScrollBarPointerInputNode = ScrollBarPointerInputNode(block)
@@ -599,14 +590,13 @@ private class ScrollBarPointerInputElement(
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is ScrollBarPointerInputElement) return false
-        return key1 == other.key1 && key2 == other.key2 && key3 == other.key3 && key4 == other.key4
+        return key1 == other.key1 && key2 == other.key2 && key3 == other.key3
     }
 
     override fun hashCode(): Int {
         var result = key1?.hashCode() ?: 0
         result = 31 * result + (key2?.hashCode() ?: 0)
         result = 31 * result + (key3?.hashCode() ?: 0)
-        result = 31 * result + (key4?.hashCode() ?: 0)
         return result
     }
 
@@ -615,7 +605,6 @@ private class ScrollBarPointerInputElement(
         properties["key1"] = key1
         properties["key2"] = key2
         properties["key3"] = key3
-        properties["key4"] = key4
     }
 }
 
@@ -661,6 +650,12 @@ private class SliderAdapter(
 ) {
     // State-backed so a draw that ran before the track was measured is redone once it is.
     var trackSize by mutableIntStateOf(trackSize)
+
+    /** The track padding before the thumb's range, in pixels; set when the bar is measured. */
+    var trackStartPx by mutableFloatStateOf(0f)
+
+    /** The track padding before and after the thumb's range together, in pixels. */
+    var trackPaddingPx by mutableFloatStateOf(0f)
 
     private val contentSize get() = adapter.contentSize
 
