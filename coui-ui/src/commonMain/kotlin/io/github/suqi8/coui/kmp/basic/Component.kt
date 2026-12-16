@@ -397,6 +397,9 @@ private fun BasicComponentLayout(
 
                 val maxWidth = constraints.maxWidth
                 val maxHeight = constraints.maxHeight
+                // An unbounded width (a horizontally scrolling parent) has nothing to share out: every
+                // slot takes its own width and the row wraps them.
+                val hasBoundedWidth = constraints.hasBoundedWidth
 
                 val looseConstraints = constraints.copy(minWidth = 0, minHeight = 0)
 
@@ -410,6 +413,8 @@ private fun BasicComponentLayout(
                 // Only when the trailing content is wider than that floor does the title width matter.
                 val endTargetWidth = if (endMeasurable == null) {
                     0
+                } else if (!hasBoundedWidth) {
+                    Constraints.Infinity
                 } else {
                     val available = (widthAfterStart - endGapPx).coerceAtLeast(0)
                     val endIntrinsicWidth = endMeasurable.maxIntrinsicWidth(maxHeight)
@@ -427,9 +432,13 @@ private fun BasicComponentLayout(
                 val endActualWidth = endPlaceable?.width ?: 0
                 val endSpacerWidth = if (endActualWidth > 0) endGapPx else 0
 
-                val widthForCenter = (widthAfterStart - endActualWidth - endSpacerWidth).coerceAtLeast(0)
                 val centerPlaceable = centerMeasurable.measure(
-                    looseConstraints.copy(maxWidth = widthForCenter),
+                    if (hasBoundedWidth) {
+                        val widthForCenter = (widthAfterStart - endActualWidth - endSpacerWidth).coerceAtLeast(0)
+                        looseConstraints.copy(maxWidth = widthForCenter)
+                    } else {
+                        looseConstraints
+                    },
                 )
 
                 val startHeight = startPlaceable?.height ?: 0
@@ -465,7 +474,13 @@ private fun BasicComponentLayout(
                 val centerX = startWidth + startSpacerWidth
                 listItem?.dividerStart = insideMargin.calculateStartPadding(layoutDirection).roundToPx() + centerX
 
-                layout(width = maxWidth, height = layoutHeight) {
+                val layoutWidth = if (hasBoundedWidth) {
+                    maxWidth
+                } else {
+                    (centerX + centerPlaceable.width + endSpacerWidth + endActualWidth).coerceAtLeast(constraints.minWidth)
+                }
+
+                layout(width = layoutWidth, height = layoutHeight) {
                     if (!topAligned) startTop = (rowHeight - startHeight) / 2
                     val centerTop = (rowHeight - centerHeight) / 2
                     val endTop = (rowHeight - endHeight).coerceAtLeast(0) / 2
@@ -475,7 +490,7 @@ private fun BasicComponentLayout(
                     centerPlaceable.placeRelative(centerX, centerTop)
 
                     endPlaceable?.let {
-                        val endX = maxWidth - it.width
+                        val endX = layoutWidth - it.width
                         it.placeRelative(endX, endTop)
                     }
                 }
