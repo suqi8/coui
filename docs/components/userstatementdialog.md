@@ -80,6 +80,7 @@ Scaffold {
 | onDismissFinished    | (() -> Unit)?                 | Called when the panel is completely dismissed                               | null                                   | No       |
 | renderInRootScaffold | Boolean                       | (Overlay only) render in the root Scaffold                                  | true                                   | No       |
 | materialStroke       | Boolean                       | Draw the COUI 17 material stroke of a blurred panel                         | false                                  | No       |
+| materialBlur | Boolean | Overlay variant: blurs the panel with the COUI 17 window blur from `LocalPanelMaterialBlur` (and draws the material stroke) when one is provided and `backgroundModifier` is left at its default; false keeps the opaque `backgroundColor` | `LocalCOUIMaterialEffectEnabled.current` | No |
 | customContent        | (@Composable () -> Unit)?     | Content replacing the logo, message and list (`setCustomView`)              | null                                   | No       |
 
 ### UserStatementListItem

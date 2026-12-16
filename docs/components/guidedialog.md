@@ -77,6 +77,7 @@ Scaffold {
 | backgroundColor      | Color                  | Panel fill                                                                          | DialogDefaults.backgroundColor()         | No       |
 | enableWindowDim      | Boolean                | Whether to dim the window behind the dialog                                         | true                                     | No       |
 | materialStroke       | Boolean                | Draw the COUI 17 material stroke of a blurred panel; the buttons turn material too  | false                                    | No       |
+| materialBlur | Boolean | Overlay variant: blurs the panel with the COUI 17 window blur from `LocalPanelMaterialBlur` (and draws the material stroke) when one is provided and `backgroundModifier` is left at its default; false keeps the opaque `backgroundColor` | `LocalCOUIMaterialEffectEnabled.current` | No |
 | onDismissFinished    | (() -> Unit)?          | Called after the hide animation completes                                           | null                                     | No       |
 | renderInRootScaffold | Boolean                | (Overlay only) Render in the root Scaffold                                          | true                                     | No       |
 

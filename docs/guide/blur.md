@@ -494,6 +494,24 @@ OverlayDialog(
 ) { /* ... */ }
 ```
 
+To blur every Overlay dialog and bottom sheet instead, including the ones the library opens itself
+(`ListPreference`, `MultiSelectListPreference`, `EditTextPreference`, the dropdown and spinner dialogs),
+provide coui-ui's `LocalPanelMaterialBlur` once around the page, the same `MaterialBlurProvider` the
+popups take from `LocalPopupMaterialBlur`. A panel then blurs with `DialogDefaults.materialBlurSpec` /
+`BottomSheetDefaults.materialBlurSpec` (the dialog and bottom sheet rows of the table below), takes a
+transparent fill and draws the material stroke, so a `DialogButtonBar` inside turns material too.
+A panel given its own `backgroundModifier` keeps it, `materialBlur = false` keeps one opaque, and the
+Window variants, which render in their own window, ignore the provider.
+
+```kotlin
+CompositionLocalProvider(
+    LocalPopupMaterialBlur provides blurProvider,
+    LocalPanelMaterialBlur provides blurProvider,
+) {
+    Page() // every Overlay menu, dialog and sheet opened from here is blurred
+}
+```
+
 | Preset | Radius (px) | Mix color (light / dark) | Blend color (light / dark) | Blend mode (light / dark) |
 | --- | --- | --- | --- | --- |
 | `MaterialBlurDefaults.dialog(isDark)` | 200 | `#DC909090` / `#8C777777` | `#509F9F9F` / `#B2292929` | ColorDodge / Overlay |

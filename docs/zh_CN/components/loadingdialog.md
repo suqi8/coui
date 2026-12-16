@@ -111,6 +111,7 @@ OverlayLoadingDialog(
 | onDismissFinished    | (() -> Unit)? | 隐藏动画完成后回调                                               | null                                  | 否   |
 | renderInRootScaffold | Boolean       | 是否渲染在根 (最外层) Scaffold 中。为 true 时对话框覆盖全屏, 为 false 时在当前 Scaffold 的范围内渲染 | true | 否   |
 | materialStroke       | Boolean       | 是否绘制模糊卡片的 COUI 17 材质描边 (边缘光 + 内阴影); 需要 runtime shader | false | 否   |
+| materialBlur | Boolean | Overlay 变体：作用域内提供了 `LocalPanelMaterialBlur` 且未自行传 `backgroundModifier` 时，用 COUI 17 窗口模糊绘制面板（并绘制材质描边）；false 时保持不透明的 `backgroundColor` | `LocalCOUIMaterialEffectEnabled.current` | 否 |
 | title                | String?       | 加载指示器上方的标题 (`setDialogTitle`)                          | null                                  | 否   |
 | titleColor           | Color         | 标题颜色                                                         | DialogDefaults.titleColor()           | 否   |
 | cancelAction         | DialogButtonBarAction? | 取消按钮 (`setCancelButton`); 传入后切换为可取消形态    | null                                  | 否   |
@@ -132,6 +133,7 @@ OverlayLoadingDialog(
 | onDismissRequest     | (() -> Unit)? | 用户点击外部或按返回键时回调; 为 null 时用户无法关闭             | null                                  | 否   |
 | onDismissFinished    | (() -> Unit)? | 隐藏动画完成后回调                                               | null                                  | 否   |
 | materialStroke       | Boolean       | 是否绘制模糊卡片的 COUI 17 材质描边 (边缘光 + 内阴影); 需要 runtime shader | false | 否   |
+| materialBlur | Boolean | Overlay 变体：作用域内提供了 `LocalPanelMaterialBlur` 且未自行传 `backgroundModifier` 时，用 COUI 17 窗口模糊绘制面板（并绘制材质描边）；false 时保持不透明的 `backgroundColor` | `LocalCOUIMaterialEffectEnabled.current` | 否 |
 | title                | String?       | 加载指示器上方的标题 (`setDialogTitle`)                          | null                                  | 否   |
 | titleColor           | Color         | 标题颜色                                                         | DialogDefaults.titleColor()           | 否   |
 | cancelAction         | DialogButtonBarAction? | 取消按钮 (`setCancelButton`); 传入后切换为可取消形态    | null                                  | 否   |

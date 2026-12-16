@@ -85,6 +85,7 @@ Scaffold {
 | renderInRootScaffold       | Boolean                   | 是否在根（最外层）Scaffold 中渲染底部抽屉。为 true 时，覆盖全屏。为 false 时，在当前 Scaffold 的范围内渲染 | true | 否 |
 | backgroundModifier         | Modifier                  | 作用在抽屉圆角裁剪内、内容之下；用于 COUI 17 模糊背景（同时把 `backgroundColor` 设为透明） | Modifier | 否       |
 | materialStroke             | Boolean                   | 是否绘制 COUI 17 模糊抽屉的材质描边（边缘光 + 内阴影）；需要 RuntimeShader | false | 否       |
+| materialBlur | Boolean | Overlay 变体：作用域内提供了 `LocalPanelMaterialBlur` 且未自行传 `backgroundModifier` 时，用 COUI 17 窗口模糊绘制面板（并绘制材质描边）；false 时保持不透明的 `backgroundColor` | `LocalCOUIMaterialEffectEnabled.current` | 否 |
 | content                    | @Composable () -> Unit    | 底部抽屉的内容                               | -                                          | 是       |
 
 ### BottomSheetDefaults

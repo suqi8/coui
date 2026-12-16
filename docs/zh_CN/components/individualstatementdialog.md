@@ -72,6 +72,7 @@ Scaffold {
 | onDismissFinished    | (() -> Unit)?                     | 面板完全关闭后回调                            | null                                          | 否       |
 | renderInRootScaffold | Boolean                           | (仅 Overlay)是否在根 Scaffold 中渲染         | true                                          | 否       |
 | materialStroke       | Boolean                           | 是否绘制 COUI 17 模糊面板的材质描边           | false                                         | 否       |
+| materialBlur | Boolean | Overlay 变体：作用域内提供了 `LocalPanelMaterialBlur` 且未自行传 `backgroundModifier` 时，用 COUI 17 窗口模糊绘制面板（并绘制材质描边）；false 时保持不透明的 `backgroundColor` | `LocalCOUIMaterialEffectEnabled.current` | 否 |
 
 ### StatementPrivacyItem
 

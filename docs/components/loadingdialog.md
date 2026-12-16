@@ -111,6 +111,7 @@ OverlayLoadingDialog(
 | onDismissFinished    | (() -> Unit)? | Invoked after the hide animation completes                                                    | null                                   | No       |
 | renderInRootScaffold | Boolean       | Whether to render the dialog in the root (outermost) Scaffold. When true, the dialog covers the full screen. When false, it renders within the current Scaffold's bounds | true | No       |
 | materialStroke       | Boolean       | Whether to draw the COUI 17 material stroke (edge lighting + inner shadow) a blurred card carries; needs runtime shaders | false | No       |
+| materialBlur | Boolean | Overlay variant: blurs the panel with the COUI 17 window blur from `LocalPanelMaterialBlur` (and draws the material stroke) when one is provided and `backgroundModifier` is left at its default; false keeps the opaque `backgroundColor` | `LocalCOUIMaterialEffectEnabled.current` | No |
 | title                | String?       | Title above the spinner (`setDialogTitle`)                                                    | null                                   | No       |
 | titleColor           | Color         | Title color                                                                                   | DialogDefaults.titleColor()            | No       |
 | cancelAction         | DialogButtonBarAction? | Cancel button (`setCancelButton`); switches to the cancelable form                   | null                                   | No       |
@@ -132,6 +133,7 @@ Same as `OverlayLoadingDialog`, without `renderInRootScaffold` (the dialog alway
 | onDismissRequest     | (() -> Unit)? | Called when the user taps outside or presses back; when null the dialog cannot be dismissed   | null                                   | No       |
 | onDismissFinished    | (() -> Unit)? | Invoked after the hide animation completes                                                    | null                                   | No       |
 | materialStroke       | Boolean       | Whether to draw the COUI 17 material stroke (edge lighting + inner shadow) a blurred card carries; needs runtime shaders | false | No       |
+| materialBlur | Boolean | Overlay variant: blurs the panel with the COUI 17 window blur from `LocalPanelMaterialBlur` (and draws the material stroke) when one is provided and `backgroundModifier` is left at its default; false keeps the opaque `backgroundColor` | `LocalCOUIMaterialEffectEnabled.current` | No |
 | title                | String?       | Title above the spinner (`setDialogTitle`)                                                    | null                                   | No       |
 | titleColor           | Color         | Title color                                                                                   | DialogDefaults.titleColor()            | No       |
 | cancelAction         | DialogButtonBarAction? | Cancel button (`setCancelButton`); switches to the cancelable form                   | null                                   | No       |

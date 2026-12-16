@@ -132,6 +132,7 @@ A pressed choice row fades in `pressBackground` over 180ms and fades it out over
 | onDismissFinished    | (() -> Unit)?          | Called after the hide animation completes                     | null                                 | No       |
 | renderInRootScaffold | Boolean                | Whether to render the dialog in the root Scaffold             | true                                 | No       |
 | materialStroke       | Boolean                | Whether to draw the COUI 17 material stroke of a blurred panel; the buttons turn material too | false | No |
+| materialBlur | Boolean | Overlay variant: blurs the panel with the COUI 17 window blur from `LocalPanelMaterialBlur` (and draws the material stroke) when one is provided and `backgroundModifier` is left at its default; false keeps the opaque `backgroundColor` | `LocalCOUIMaterialEffectEnabled.current` | No |
 
 ### OverlaySingleChoiceDialog Properties
 

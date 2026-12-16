@@ -87,6 +87,7 @@ Scaffold {
 | onDismissFinished    | (() -> Unit)?        | 隐藏动画完成后回调                                                | null                                          | 否   |
 | renderInRootScaffold | Boolean              | 是否渲染在根 (最外层) Scaffold 中 (仅 `OverlaySecurityDialog`)    | true                                          | 否   |
 | materialStroke       | Boolean              | 是否绘制模糊对话框的 COUI 17 材质描边 (边缘光 + 内阴影); 需要 runtime shader。取消 / 确认按钮也随之切换为材质按钮 | false | 否   |
+| materialBlur | Boolean | Overlay 变体：作用域内提供了 `LocalPanelMaterialBlur` 且未自行传 `backgroundModifier` 时，用 COUI 17 窗口模糊绘制面板（并绘制材质描边）；false 时保持不透明的 `backgroundColor` | `LocalCOUIMaterialEffectEnabled.current` | 否 |
 
 ### SecurityDialogDefaults 对象
 

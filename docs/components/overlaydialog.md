@@ -80,6 +80,7 @@ Scaffold {
 | cornerRadius               | Dp?                    | Corner radius override; when null, DialogDefaults.CornerRadius is used | null | No       |
 | backgroundModifier         | Modifier               | Applied inside the panel's corner clip, under the content; use it for the COUI 17 blurred background (pair it with a transparent `backgroundColor`) | Modifier | No       |
 | materialStroke             | Boolean                | Whether to draw the COUI 17 material stroke (edge lighting + inner shadow) a blurred dialog carries; needs runtime shaders. Also turns a `DialogButtonBar` inside material | false | No       |
+| materialBlur | Boolean | Overlay variant: blurs the panel with the COUI 17 window blur from `LocalPanelMaterialBlur` (and draws the material stroke) when one is provided and `backgroundModifier` is left at its default; false keeps the opaque `backgroundColor` | `LocalCOUIMaterialEffectEnabled.current` | No |
 | customContent              | (@Composable () -> Unit)? | Custom view slot between the summary and `content` (COUI `customPanel`), padded 8dp below; with it the summary keeps only 4dp below and a title-only dialog drops the extra 16dp under the title | null | No       |
 | content                    | @Composable () -> Unit | Dialog content                                                | -                                     | Yes      |
 

@@ -487,6 +487,22 @@ OverlayDialog(
 ) { /* ... */ }
 ```
 
+若要让所有 Overlay 对话框与底部抽屉都模糊，包括库自己打开的（`ListPreference`、`MultiSelectListPreference`、
+`EditTextPreference`、下拉与下拉选择器对话框），在页面外层提供一次 coui-ui 的 `LocalPanelMaterialBlur` 即可，
+可直接复用弹出菜单 `LocalPopupMaterialBlur` 的同一个 `MaterialBlurProvider`。面板随后按
+`DialogDefaults.materialBlurSpec` / `BottomSheetDefaults.materialBlurSpec`（即下表中对话框与底部抽屉两行）模糊，
+填充变为透明并绘制材质描边，内部的 `DialogButtonBar` 也随之切换为材质按钮。自行传了 `backgroundModifier`
+的面板以传入的为准，`materialBlur = false` 可让单个面板保持不透明；Window 变体在独立窗口中渲染，不读取该提供者。
+
+```kotlin
+CompositionLocalProvider(
+    LocalPopupMaterialBlur provides blurProvider,
+    LocalPanelMaterialBlur provides blurProvider,
+) {
+    Page() // 从这里打开的 Overlay 菜单、对话框与底部抽屉都会模糊
+}
+```
+
 | 预设 | 半径（px） | mix 颜色（浅 / 深） | blend 颜色（浅 / 深） | 混合模式（浅 / 深） |
 | --- | --- | --- | --- | --- |
 | `MaterialBlurDefaults.dialog(isDark)` | 200 | `#DC909090` / `#8C777777` | `#509F9F9F` / `#B2292929` | ColorDodge / Overlay |

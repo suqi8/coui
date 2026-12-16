@@ -85,6 +85,7 @@ Scaffold {
 | renderInRootScaffold       | Boolean                   | Whether to render the bottom sheet in the root (outermost) Scaffold. When true, it covers the full screen. When false, it renders within the current Scaffold's bounds | true | No |
 | backgroundModifier         | Modifier                  | Applied inside the sheet's corner clip, under the content; use it for the COUI 17 blurred background (pair it with a transparent `backgroundColor`) | Modifier | No       |
 | materialStroke             | Boolean                   | Whether to draw the COUI 17 material stroke (edge lighting + inner shadow) a blurred sheet carries; needs runtime shaders | false | No       |
+| materialBlur | Boolean | Overlay variant: blurs the panel with the COUI 17 window blur from `LocalPanelMaterialBlur` (and draws the material stroke) when one is provided and `backgroundModifier` is left at its default; false keeps the opaque `backgroundColor` | `LocalCOUIMaterialEffectEnabled.current` | No |
 | content                    | @Composable () -> Unit    | Bottom sheet content                                           | -                                          | Yes      |
 
 ### BottomSheetDefaults Object

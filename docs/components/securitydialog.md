@@ -87,6 +87,7 @@ Scaffold {
 | onDismissFinished    | (() -> Unit)?     | Invoked after the hide animation completes                                                 | null                                         | No       |
 | renderInRootScaffold | Boolean           | Whether to render the dialog in the root (outermost) Scaffold (`OverlaySecurityDialog` only) | true                                       | No       |
 | materialStroke       | Boolean           | Whether to draw the COUI 17 material stroke (edge lighting + inner shadow) a blurred dialog carries; needs runtime shaders. The cancel / confirm buttons turn material too | false | No       |
+| materialBlur | Boolean | Overlay variant: blurs the panel with the COUI 17 window blur from `LocalPanelMaterialBlur` (and draws the material stroke) when one is provided and `backgroundModifier` is left at its default; false keeps the opaque `backgroundColor` | `LocalCOUIMaterialEffectEnabled.current` | No |
 
 ### SecurityDialogDefaults Object
 
