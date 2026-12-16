@@ -53,6 +53,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -98,7 +99,9 @@ import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.utils.COUILayoutGrid
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -426,14 +429,15 @@ fun COUIScrollBehavior(
     flingAnimationSpec: DecayAnimationSpec<Float>? = rememberSplineBasedDecay(),
     followScroll: Boolean = true,
 ): ScrollBehavior {
-    val followScope = rememberCoroutineScope()
-    return remember(state, canScroll, snapAnimationSpec, flingAnimationSpec, followScroll, followScope) {
+    val scope = rememberCoroutineScope()
+    return remember(state, canScroll, snapAnimationSpec, flingAnimationSpec, followScroll, scope) {
         ExitUntilCollapsedScrollBehavior(
             state = state,
             snapAnimationSpec = snapAnimationSpec,
             flingAnimationSpec = flingAnimationSpec,
             canScroll = canScroll,
-            followScope = if (followScroll) followScope else null,
+            followScope = if (followScroll) scope else null,
+            settleScope = scope,
         )
     }
 }
@@ -794,8 +798,31 @@ private class ExitUntilCollapsedScrollBehavior(
     override val flingAnimationSpec: DecayAnimationSpec<Float>?,
     val canScroll: () -> Boolean = { true },
     private val followScope: CoroutineScope? = null,
+    private val settleScope: CoroutineScope? = null,
 ) : ScrollBehavior {
     override val isPinned: Boolean = false
+
+    /** The input of the enclosing [Scaffold], set by the bar; decides whether an idle settle may run. */
+    var inputTracker: TopAppBarInputTracker? = null
+
+    private var idleSettleJob: Job? = null
+
+    /**
+     * A mouse wheel or touchpad scroll never ends in a fling, so [onPostFling] would leave the bar
+     * between expanded and collapsed. Once such a scroll has moved the bar and then gone quiet for
+     * [IDLE_SETTLE_DELAY_MILLIS], settle it as a fling with no velocity would. Touch scrolls keep
+     * settling on their fling only.
+     */
+    private fun scheduleIdleSettle() {
+        idleSettleJob?.cancel()
+        val scope = settleScope ?: return
+        if (snapAnimationSpec == null || inputTracker?.allowIdleSettle != true) return
+        if (state.collapsedFraction < 0.01f || state.collapsedFraction > 0.99f) return
+        idleSettleJob = scope.launch {
+            delay(IDLE_SETTLE_DELAY_MILLIS)
+            settle(0f)
+        }
+    }
 
     /** The spring the bar is drawn by while it trails [TopAppBarState.heightOffset]. */
     private val follower = followScope?.let { TopAppBarFollowSpring(state, it) }
@@ -860,6 +887,7 @@ private class ExitUntilCollapsedScrollBehavior(
                 if (!canScroll() || available.y > 0) return Offset.Zero
                 val prevHeightOffset = state.heightOffset
                 moveHeightOffset(prevHeightOffset + available.y, FollowCollapseSpec)
+                if (prevHeightOffset != state.heightOffset) scheduleIdleSettle()
                 return if (prevHeightOffset != state.heightOffset) {
                     // We're in the middle of top app bar collapse or expand.
                     // Consume only the scroll on the Y axis.
@@ -881,6 +909,7 @@ private class ExitUntilCollapsedScrollBehavior(
                     // When scrolling up, just update the state's height offset.
                     val oldHeightOffset = state.heightOffset
                     moveHeightOffset(oldHeightOffset + consumed.y, FollowCollapseSpec)
+                    if (oldHeightOffset != state.heightOffset) scheduleIdleSettle()
                     return Offset(0f, state.heightOffset - oldHeightOffset)
                 }
 
@@ -889,12 +918,14 @@ private class ExitUntilCollapsedScrollBehavior(
                     // recorded as available delta Y in the pre-scroll.
                     val oldHeightOffset = state.heightOffset
                     moveHeightOffset(oldHeightOffset + available.y, FollowExpandSpec)
+                    if (oldHeightOffset != state.heightOffset) scheduleIdleSettle()
                     return Offset(0f, state.heightOffset - oldHeightOffset)
                 }
                 return Offset.Zero
             }
 
             override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                idleSettleJob?.cancel()
                 if (available.y > 0) {
                     // Reset the total content offset to zero when scrolling all the way down. This
                     // will eliminate some float precision inaccuracies.
@@ -1125,6 +1156,12 @@ private fun TopAppBarLayout(
     // Producer lambdas — reads stay in layout/draw phases so scroll never recomposes this subtree.
     // The bar is laid out at the drawn offset, which trails the scroll offset with the follow
     // spring (COUIViewOffsetHelper), so every collapse visual below moves with it.
+    // A Scaffold above reports whether the scrolling comes from a wheel, so the bar can settle
+    // when such a scroll goes idle.
+    val inputTracker = LocalTopAppBarInputTracker.current
+    SideEffect {
+        (scrollBehavior as? ExitUntilCollapsedScrollBehavior)?.inputTracker = inputTracker
+    }
     val scrolledOffset = remember(scrollBehavior) {
         { scrollBehavior?.state?.displayedHeightOffset ?: 0f }
     }
@@ -2088,3 +2125,14 @@ private val DividerWidthStartCountOffset = 10.dp
 
 /** COUI: preference_divider_width_change_offset = 25dp. */
 private val DividerWidthChangeOffset = 25.dp
+
+/** How long a wheel or touchpad scroll must stay quiet before the bar settles. */
+private const val IDLE_SETTLE_DELAY_MILLIS = 180L
+
+/** The pointer input a [Scaffold] reports to its top app bar (see [ExitUntilCollapsedScrollBehavior]). */
+internal class TopAppBarInputTracker {
+    /** Whether the latest scroll came from a wheel or touchpad with no pointer pressed. */
+    var allowIdleSettle: Boolean = false
+}
+
+internal val LocalTopAppBarInputTracker = staticCompositionLocalOf<TopAppBarInputTracker?> { null }

@@ -27,7 +27,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.PointerInputModifierNode
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -102,6 +108,7 @@ fun Scaffold(
     val onConsumedInsetsChanged = remember {
         { insets: WindowInsets -> consumedInsets.insets = insets }
     }
+    val topAppBarInputTracker = remember { TopAppBarInputTracker() }
     val popupStates = remember { mutableStateListOf<COUIPopupUtils.PopupState>() }
     val dialogStates = remember { mutableStateListOf<COUIPopupUtils.DialogState>() }
     val parentRootDialogStates = LocalRootDialogStates.current
@@ -116,7 +123,9 @@ fun Scaffold(
     val outerPageColor = LocalMaterialPageColor.current
     val materialPageColor = if (containerColor.alpha >= 1f) containerColor else outerPageColor
     Surface(
-        modifier = modifier.onConsumedWindowInsetsChanged(onConsumedInsetsChanged),
+        modifier = modifier
+            .then(TopAppBarInputTrackerElement(topAppBarInputTracker))
+            .onConsumedWindowInsetsChanged(onConsumedInsetsChanged),
         color = containerColor,
     ) {
         CompositionLocalProvider(
@@ -127,6 +136,7 @@ fun Scaffold(
             LocalPopupHostInsideBackdrop provides hostInsideBackdrop,
             LocalRootPopupHostInsideBackdrop provides rootHostInsideBackdrop,
             LocalMaterialPageColor provides materialPageColor,
+            LocalTopAppBarInputTracker provides topAppBarInputTracker,
         ) {
             ScaffoldLayout(
                 topBar = topBar,
@@ -557,5 +567,47 @@ value class ToolbarPosition internal constructor(@Suppress("unused") private val
         BottomEnd -> "ToolbarPosition.BottomEnd"
         TopCenter -> "ToolbarPosition.TopCenter"
         else -> "ToolbarPosition.BottomCenter"
+    }
+}
+
+/**
+ * Watches the pointer input over a [Scaffold] for its top app bar: a scroll event with no pointer
+ * pressed (a mouse wheel or touchpad scroll) lets the bar settle once the scrolling goes idle,
+ * since such scrolling never ends in a fling; any pressed pointer (touch, a held button) turns
+ * that off again so a finger resting mid-drag never snaps the bar.
+ */
+private class TopAppBarInputTrackerElement(
+    private val tracker: TopAppBarInputTracker,
+) : ModifierNodeElement<TopAppBarInputTrackerNode>() {
+    override fun create() = TopAppBarInputTrackerNode(tracker)
+
+    override fun update(node: TopAppBarInputTrackerNode) {
+        node.tracker = tracker
+    }
+
+    override fun equals(other: Any?): Boolean = this === other || (other is TopAppBarInputTrackerElement && tracker === other.tracker)
+
+    override fun hashCode(): Int = tracker.hashCode()
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "topAppBarInputTracker"
+    }
+}
+
+private class TopAppBarInputTrackerNode(
+    var tracker: TopAppBarInputTracker,
+) : Modifier.Node(),
+    PointerInputModifierNode {
+    override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
+        if (pass != PointerEventPass.Initial) return
+        if (pointerEvent.type == PointerEventType.Scroll) {
+            if (pointerEvent.changes.none { it.pressed }) tracker.allowIdleSettle = true
+        } else if (pointerEvent.changes.any { it.pressed }) {
+            tracker.allowIdleSettle = false
+        }
+    }
+
+    override fun onCancelPointerInput() {
+        tracker.allowIdleSettle = false
     }
 }
