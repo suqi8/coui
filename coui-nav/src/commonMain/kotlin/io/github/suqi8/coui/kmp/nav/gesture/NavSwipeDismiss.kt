@@ -13,6 +13,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import io.github.suqi8.coui.kmp.nav.runtime.NavSettleSink
 import io.github.suqi8.coui.kmp.nav.runtime.anchoredProgress
@@ -27,28 +28,31 @@ import io.github.suqi8.coui.kmp.nav.transition.NavMotion
 import io.github.suqi8.coui.kmp.nav.transition.NavSettlePhase
 import io.github.suqi8.coui.kmp.nav.transition.NavSwipeDirection
 import io.github.suqi8.coui.kmp.nav.transition.NavSwipeEdge
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlin.math.abs
+import kotlin.coroutines.coroutineContext
 
 /**
  * Interactive swipe-to-dismiss that drives `animatedTop` directly, finger-following, along the axis
  * and direction the current transition declares ([NavSwipeDirection]).
  *
  * Attached by NavDisplay to the display container (so an in-flight transition can be grabbed from
- * anywhere on screen, not just the moving top entry's translated bounds — the container sees every
- * pointer on the Initial pass parent-first). A single unified pointer handler replaces the orientation-locked
+ * anywhere on screen, not just the moving top entry's translated bounds). A single unified pointer
+ * handler replaces the orientation-locked
  * `detectHorizontalDragGestures` / `detectVerticalDragGestures` detectors, which only owned one axis
  * and yielded the pointer to any other consumer — the source of two defects: an in-progress dismiss
  * cancelled the instant the finger drifted onto the cross axis (a nested scroll claimed the pointer),
  * and in-page taps/scrolls fired while the gesture was driving the transition. The unified handler
  * instead works in two phases:
  *
- * 1. **Engagement** — movement is watched on [PointerEventPass.Initial] (parent-first), so the moment
- *    travel **in the dismiss direction** crosses the [androidx.compose.ui.platform.ViewConfiguration]
- *    touch slop **and** dominates the cross axis, the pointer is claimed (consumed) before any nested
- *    scrollable can take it. A drag that is clearly cross-axis dominant is left untouched, so the
- *    page's own scrolling and taps still work when there is no dismiss intent. Travel opposite the
- *    dismiss direction never engages (there is nothing to drag the entry "forward" toward).
+ * 1. **Engagement** — movement is watched on [PointerEventPass.Final], after descendants had a chance
+ *    to consume it on the Main pass. The first consumed non-zero position change starts a one-move
+ *    confirmation window independent of navigation touch slop: another consumed position change
+ *    confirms that child content owns the whole sequence, while an unconsumed change means the first
+ *    consumption was only a clickable cancelling its press and navigation may claim. Either owner is
+ *    then permanent until all pointers lift. A clearly cross-axis or opposite-direction drag is left
+ *    to content.
  * 2. **Follow** — once claimed, **every** pointer change is consumed on **both** axes, so neither a
  *    nested scroll nor any in-page handler can act on the finger that is driving the dismiss, and a
  *    cross-axis wiggle can no longer steal or cancel the gesture. The dismiss ends **only** on finger
@@ -60,8 +64,10 @@ import kotlin.math.abs
  * `topIndex - anchoredProgress(anchor, fingerProgress)`, where `anchor` is the progress already
  * travelled toward pop at the claim instant (sampled atomically with halting any in-flight settle —
  * grab-anchor invariant 6, so interrupting a running push/pop transition is jump-free), and
- * `fingerProgress` is the finger travel **in the dismiss direction since the claim point** over the
- * layout extent on that axis — linear, 1:1 with the finger (§7.1, no interpolation on this axis).
+ * `fingerProgress` is the recognized finger travel **in the dismiss direction beyond touch slop**
+ * over the layout extent on that axis. It includes travel observed before ownership was confirmed,
+ * so the page catches up without restarting at the claim event; after that it remains linear and
+ * 1:1 with the finger (§7.1, no interpolation on this axis).
  *
  * On release the decision is delegated to [navBackCommitDecision] (**velocity-first,
  * position-fallback**, §7.2), using the shared thresholds [NavDriverSpec.COMMIT_VELOCITY_THRESHOLD] /
@@ -119,7 +125,10 @@ fun Modifier.navSwipeDismiss(
  * Implementation body shared by the public [navSwipeDismiss] and NavDisplay's internal wiring:
  * [settleSink], when present, publishes the release settle as a
  * [io.github.suqi8.coui.kmp.nav.transition.NavSettle] context (the bare public modifier drives and
- * settles but publishes no context).
+ * settles but publishes no context). [externalGestureOwnership] is an even/odd generation token:
+ * odd means another source (such as system predictive back) currently owns the gesture, and every
+ * ownership change advances the value. A pointer sequence latches any generation change so queued
+ * work cannot resume after a fast external start+finish cycle.
  */
 @Suppress("ktlint:compose:modifier-composed-check")
 internal fun Modifier.navSwipeDismissImpl(
@@ -129,6 +138,7 @@ internal fun Modifier.navSwipeDismissImpl(
     topIndex: Int,
     motion: NavMotion,
     settleSink: NavSettleSink?,
+    externalGestureOwnership: () -> Long = { 0L },
     onCommit: () -> Unit,
     onCancel: () -> Unit,
     onGesture: (NavGesture?) -> Unit,
@@ -137,6 +147,7 @@ internal fun Modifier.navSwipeDismissImpl(
 
     val scope = rememberCoroutineScope()
     val currentMotion = rememberUpdatedState(motion)
+    val currentExternalGestureOwnership = rememberUpdatedState(externalGestureOwnership)
     val currentOnCommit = rememberUpdatedState(onCommit)
     val currentOnCancel = rememberUpdatedState(onCancel)
     val currentOnGesture = rememberUpdatedState(onGesture)
@@ -159,6 +170,7 @@ internal fun Modifier.navSwipeDismissImpl(
     }
 
     this.pointerInput(enabled, direction, topIndex) {
+        val pointerInputContext = coroutineContext
         awaitEachGesture {
             // Layout extent along the gesture axis, used to normalise finger travel into 0f..1f progress.
             // Read per-gesture from the live pointer scope so a resize between gestures is picked up.
@@ -166,33 +178,78 @@ internal fun Modifier.navSwipeDismissImpl(
             val slop = viewConfiguration.touchSlop
 
             val down = awaitFirstDown(requireUnconsumed = false)
+            val initialExternalOwnership = currentExternalGestureOwnership.value()
+            var sequenceJob: Job? = null
+            var blockedByExternalGesture = false
+            fun externalGestureOwnsSequence(): Boolean {
+                if (!blockedByExternalGesture && (
+                        initialExternalOwnership and 1L != 0L ||
+                            currentExternalGestureOwnership.value() != initialExternalOwnership
+                        )
+                ) {
+                    blockedByExternalGesture = true
+                    sequenceJob?.cancel()
+                }
+                return blockedByExternalGesture
+            }
+
             // Tracks pointer position over time for an accurate instantaneous release velocity. Sampled
             // from the down so the velocity window is populated even before the gesture engages.
             val velocityTracker = VelocityTracker()
             velocityTracker.addPosition(down.uptimeMillis, down.position)
 
-            // --- Engagement phase: decide whether this is our dismiss swipe, watching Initial pass. ---
-            var preClaimDrag = 0f // accumulated travel on the gesture axis (raw signed pixels)
-            var crossTravel = 0f // accumulated travel on the cross axis (raw signed pixels)
-            var claimed = false
-            while (!claimed) {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
+            // --- Engagement phase: descendants see Main first. The pure arbiter keeps child
+            // consumption evidence independent from navigation's touch-slop eligibility, so a
+            // lower-slop child can establish permanent ownership before navigation may engage. ---
+            val arbitrator = NavSwipeArbitrator(touchSlop = slop)
+            var initialDismissTravelPx = 0f
+            var claimTouchY = down.position.y
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Final)
                 val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
-                velocityTracker.addPosition(change.uptimeMillis, change.position)
-                if (!change.pressed) return@awaitEachGesture // lifted before engaging: a tap / short press
-                val delta = change.positionChange()
-                preClaimDrag += if (isHorizontal) delta.x else delta.y
-                crossTravel += if (isHorizontal) delta.y else delta.x
-                val toward = dismissSign * preClaimDrag // > 0 means moving toward the dismiss direction
-                if (toward > slop && toward >= abs(crossTravel)) {
-                    // Dismiss-direction travel crossed slop and dominates: claim before nested scroll can.
-                    claimed = true
-                    change.consume()
-                } else if (abs(crossTravel) > slop && abs(crossTravel) > abs(toward)) {
-                    // Clearly a cross-axis gesture (e.g. the page's vertical scroll): never our swipe.
+                if (externalGestureOwnsSequence()) return@awaitEachGesture
+                if (event.changes.count { it.pressed } > 1) {
+                    arbitrator.cancel()
                     return@awaitEachGesture
                 }
+                velocityTracker.addPosition(change.uptimeMillis, change.position)
+                if (!change.pressed) {
+                    arbitrator.onEnd()
+                    return@awaitEachGesture // lifted before engaging: a tap / short press
+                }
+                val delta = change.positionChangeIgnoreConsumed()
+                if (delta.x == 0f && delta.y == 0f) continue
+                val axisDelta = if (isHorizontal) delta.x else delta.y
+                val crossDelta = if (isHorizontal) delta.y else delta.x
+                when (
+                    arbitrator.onPositionChange(
+                        towardDeltaPx = dismissSign * axisDelta,
+                        crossDeltaPx = crossDelta,
+                        consumed = change.isConsumed,
+                    )
+                ) {
+                    NavSwipeArbitrationOutcome.Continue -> Unit
+
+                    NavSwipeArbitrationOutcome.YieldToChild,
+                    NavSwipeArbitrationOutcome.Cancelled,
+                    -> return@awaitEachGesture
+
+                    NavSwipeArbitrationOutcome.ClaimNavigation -> {
+                        // Keep touch slop as a dead zone, then catch up to the recognized drag.
+                        initialDismissTravelPx = arbitrator.initialDismissTravelPx
+                        claimTouchY = change.position.y
+                        change.consume()
+                        break
+                    }
+                }
             }
+
+            // Anchor and finger-snap work belongs to this pointer sequence, not to the whole
+            // composition. Parenting it to pointerInput also cancels queued mutations when
+            // this modifier restarts; external ownership cancels it explicitly below.
+            val activeSequenceJob = Job(pointerInputContext[Job])
+            sequenceJob = activeSequenceJob
+            val sequenceScope = CoroutineScope(pointerInputContext + activeSequenceJob)
 
             // --- Grab anchor (invariant 6): sampled atomically with halting the in-flight settle,
             // inside the FIRST driver coroutine rather than this pointer handler (this scope is
@@ -208,35 +265,63 @@ internal fun Modifier.navSwipeDismissImpl(
             // Such pre-anchor snaps are dropped at the launch site below (and snapToFinger itself
             // rejects a NaN anchor): a NaN written into the driving float would be unrecoverable. ---
             var anchor = Float.NaN
-            scope.launch {
+            sequenceScope.launch {
+                if (externalGestureOwnsSequence()) return@launch
                 animatedTop.stop()
+                if (externalGestureOwnsSequence()) return@launch
                 anchor = topIndex - animatedTop.value
+                val initialFingerProgress = initialDismissTravelPx / extent
+                if (initialFingerProgress > 0f) {
+                    animatedTop.snapToFinger(topIndex = topIndex, progress = initialFingerProgress, anchor = anchor)
+                    if (externalGestureOwnsSequence()) return@launch
+                    currentOnGesture.value(
+                        NavGesture(
+                            progress = anchoredProgress(anchor = anchor, fingerProgress = initialFingerProgress).coerceAtLeast(0f),
+                            swipeEdge = swipeEdge,
+                            touchY = claimTouchY,
+                            initialTouchY = down.position.y,
+                        ),
+                    )
+                }
             }
 
             // --- Follow phase: we own the pointer. Consume every change on both axes (so neither a nested
             // scroll nor any in-page handler sees the finger, and no cross-axis movement can cancel). The
-            // dismiss follows the finger 1:1 from the claim point and ends only on lift. ---
-            var drag = 0f
+            // dismiss catches up to the recognized pre-claim travel, then follows 1:1 and ends only on lift. ---
+            var dismissTravelPx = initialDismissTravelPx
+            var forceCancel = false
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
-                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if (externalGestureOwnsSequence()) return@awaitEachGesture
+                val change = event.changes.firstOrNull { it.id == down.id }
+                if (forceCancel || event.changes.any { it.id != down.id && it.pressed } || change == null) {
+                    forceCancel = true
+                    event.changes.forEach { it.consume() }
+                    if (event.changes.none { it.pressed }) break
+                    continue
+                }
                 velocityTracker.addPosition(change.uptimeMillis, change.position)
                 if (!change.pressed) {
-                    change.consume()
+                    // Compose represents platform cancellation as an already-consumed release.
+                    // It must never commit, even before predictive back acquires the driver.
+                    forceCancel = change.isConsumed
+                    event.changes.forEach { it.consume() }
                     break
                 }
                 val delta = change.positionChange()
-                drag += if (isHorizontal) delta.x else delta.y
+                val axisDelta = if (isHorizontal) delta.x else delta.y
+                dismissTravelPx += dismissSign * axisDelta
                 change.consume()
                 // Unclamped here; anchoredProgress clamps the total to [min(anchor, 0), MAX_FINGER_PROGRESS].
-                val fingerProgress = dismissSign * drag / extent
+                val fingerProgress = dismissTravelPx / extent
                 val touchY = change.position.y
-                scope.launch {
+                sequenceScope.launch {
                     // Pre-anchor event (stop() above still unwinding a mid-flight settle): drop it.
                     // At most the first 1-2 events on desktop/web; the first executed snap still
                     // lands exactly on the sampled anchor, so the zero-jump grab is preserved.
-                    if (anchor.isNaN()) return@launch
+                    if (externalGestureOwnsSequence() || anchor.isNaN()) return@launch
                     animatedTop.snapToFinger(topIndex = topIndex, progress = fingerProgress, anchor = anchor)
+                    if (externalGestureOwnsSequence()) return@launch
                     // Published inside the driver coroutine so the anchor is always the sampled one.
                     currentOnGesture.value(
                         NavGesture(
@@ -249,6 +334,8 @@ internal fun Modifier.navSwipeDismissImpl(
                 }
             }
 
+            if (externalGestureOwnsSequence()) return@awaitEachGesture
+
             // --- Release: velocity-first / position-fallback, velocity-continuous spring handoff. ---
             // If the finger lifted before the anchor coroutine ran (claim -> immediate lift), fall
             // back to sampling here: the decision then sees the freshest value, and the settle below
@@ -256,15 +343,15 @@ internal fun Modifier.navSwipeDismissImpl(
             val releaseAnchor = if (anchor.isNaN()) topIndex - animatedTop.value else anchor
             // Total progress on the pop axis; negative totals (leaving entry frozen above the grab
             // point) count as 0 for the commit decision — cancel-biased by construction.
-            val progress = anchoredProgress(anchor = releaseAnchor, fingerProgress = dismissSign * drag / extent).coerceAtLeast(0f)
+            val progress = anchoredProgress(anchor = releaseAnchor, fingerProgress = dismissTravelPx / extent).coerceAtLeast(0f)
             // Instantaneous release velocity along the axis, in pixels/sec, projected onto the dismiss
             // direction and normalised to progress-units/sec (positive points toward pop).
             val velocity = velocityTracker.calculateVelocity()
             val axisVelocity = if (isHorizontal) velocity.x else velocity.y
-            val progressVelocity = dismissSign * axisVelocity / extent
+            val progressVelocity = if (forceCancel) 0f else dismissSign * axisVelocity / extent
             // Depth axis is the inverse of the progress axis, so negate for the spring handoff.
             val depthVelocity = -progressVelocity
-            if (navBackCommitDecision(progress = progress, velocity = progressVelocity)) {
+            if (!forceCancel && navBackCommitDecision(progress = progress, velocity = progressVelocity)) {
                 // Commit the back-stack change SYNCHRONOUSLY, never gated behind the settle. `scope` is
                 // this entry's composition scope; the commit settle drives `animatedTop` to `topIndex - 1`,
                 // at which point this (top) entry reaches relativeDepth -1, leaves the visible window, and
@@ -284,6 +371,7 @@ internal fun Modifier.navSwipeDismissImpl(
                 } else {
                     currentOnCommit.value()
                     scope.launch {
+                        if (externalGestureOwnsSequence()) return@launch
                         // Seed the governing commit curve with the release velocity. The
                         // no-overshoot floor applies only while the commit spec keeps overshoot
                         // clamped (the default): even a critically damped spring crosses its
@@ -315,6 +403,7 @@ internal fun Modifier.navSwipeDismissImpl(
                 // kept, preserving the snap -> spring velocity continuity; it points away from the cancel
                 // target, so it can never cross it (no bounce, no overshoot floor needed on this branch).
                 scope.launch {
+                    if (externalGestureOwnsSequence()) return@launch
                     val settleBody: suspend (onFrame: (() -> Unit)?) -> Unit = { onFrame ->
                         animatedTop.settleCancel(
                             target = topIndex.toFloat(),
@@ -330,12 +419,17 @@ internal fun Modifier.navSwipeDismissImpl(
                     } else {
                         settleBody(null)
                     }
+                    if (externalGestureOwnsSequence()) return@launch
                     // The gesture context stays frozen through the settle (no pivot snap at lift)
                     // and is released only now, with the entry back at rest.
                     currentOnGesture.value(null)
                     currentOnCancel.value()
                 }
             }
+
+            // Normal release keeps FIFO behavior: already queued final snaps may finish
+            // before the composition-scope settle, but no new sequence work can be added.
+            activeSequenceJob.complete()
         }
     }
 }

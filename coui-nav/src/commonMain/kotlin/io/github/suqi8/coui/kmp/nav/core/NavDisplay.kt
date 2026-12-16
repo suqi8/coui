@@ -15,6 +15,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +31,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker1D
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -42,13 +44,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
-import io.github.suqi8.coui.kmp.nav.gesture.PredictiveBackHandler
+import io.github.suqi8.coui.kmp.nav.gesture.PredictiveBackHandlerWithSessions
 import io.github.suqi8.coui.kmp.nav.gesture.drivePredictiveBack
 import io.github.suqi8.coui.kmp.nav.gesture.navSwipeDismissImpl
 import io.github.suqi8.coui.kmp.nav.runtime.NavChange
 import io.github.suqi8.coui.kmp.nav.runtime.NavPresentation
 import io.github.suqi8.coui.kmp.nav.runtime.commitVelocityFloor
 import io.github.suqi8.coui.kmp.nav.runtime.isVisibleAt
+import io.github.suqi8.coui.kmp.nav.runtime.navBackCompletionDecision
 import io.github.suqi8.coui.kmp.nav.runtime.navReconcile
 import io.github.suqi8.coui.kmp.nav.runtime.relativeDepth
 import io.github.suqi8.coui.kmp.nav.runtime.rememberNavPresentation
@@ -287,6 +290,29 @@ private fun NavEntry<*>.transitionOrNull(): NavTransition? = metadata[NAV_TRANSI
 /** Reads the per-route [NavSwipeDirection] override from an entry's metadata, or null to inherit. */
 private fun NavEntry<*>.swipeDismissOrNull(): NavSwipeDirection? = metadata[NAV_SWIPE_DISMISS_METADATA_KEY] as? NavSwipeDirection
 
+/** Monotonic even/odd ownership token with generation-scoped release semantics. */
+internal class PredictiveBackOwnership {
+    var generation by mutableLongStateOf(0L)
+        private set
+
+    fun acquire(): Long {
+        generation = if (generation and 1L == 0L) generation + 1L else generation + 2L
+        return generation
+    }
+
+    fun release(lease: Long): Boolean {
+        if (generation != lease) return false
+        generation = lease + 1L
+        return true
+    }
+}
+
+private class PredictiveBackSession(
+    val ownershipLease: Long,
+    var gesture: NavGesture? = null,
+    var progressVelocity: Float = 0f,
+)
+
 /**
  * Private rendering core shared by all [NavDisplay] overloads.
  *
@@ -322,6 +348,7 @@ private fun NavDisplayLayout(
     val topIndex = backStack.lastIndex
     val backScope = rememberCoroutineScope()
     val currentOnBack = rememberUpdatedState(onBack)
+    val focusManager = LocalFocusManager.current
 
     // Build entries for the current back stack and reconcile. The build runs only when the back-stack
     // key list changes; entry instances for surviving keys are reused by the presentation. The
@@ -331,6 +358,17 @@ private fun NavDisplayLayout(
     // recover an index (no O(n^2)). Declared ahead of the gesture wiring: the settle physics
     // resolution below feeds the gesture callbacks.
     val currentKeyList = backStack.toList()
+    // Covered entries stay composed, so clear their focus when the top entry changes.
+    val previousTopKey = remember { arrayOfNulls<NavKey>(1) }
+    DisposableEffect(currentKeyList.lastOrNull()) {
+        val currentTopKey = currentKeyList.lastOrNull()
+        val previous = previousTopKey[0]
+        if (previous != null && previous != currentTopKey) {
+            focusManager.clearFocus()
+        }
+        previousTopKey[0] = currentTopKey
+        onDispose { }
+    }
     // Plain (non-snapshot) holder for the previous classification input; bookkeeping only, never read
     // by UI, so it must not be snapshot state (no cross-phase back-write).
     val previousContentKeys = remember { arrayOfNulls<List<Any>>(1) }
@@ -422,9 +460,35 @@ private fun NavDisplayLayout(
     // on commit onBack() pops and the renderer's animateTopTo converges to the new top; on cancel
     // the shared spring settles back to topIndex. Modifier.navSwipeDismiss on the display
     // container drives the same animatedTop for the interactive edge swipe.
-    PredictiveBackHandler(
+    // Even values are idle; every predictive-back start advances to a new odd ownership
+    // generation, and only that session's terminal callback may advance its lease to the next
+    // even value. Pointer work can still detect a complete start+finish while suspended, without
+    // an older delayed terminal callback making a newer active session appear idle.
+    val predictiveBackOwnership = remember { PredictiveBackOwnership() }
+    val predictiveBackSessions = remember { mutableMapOf<Long, PredictiveBackSession>() }
+    val cancelPredictiveBack: (Long) -> Unit = cancel@{ sessionId ->
+        val session = predictiveBackSessions.remove(sessionId) ?: return@cancel
+        // A delayed terminal callback from an older session must not settle or release the
+        // newer predictive gesture that currently owns the shared driver.
+        if (!predictiveBackOwnership.release(session.ownershipLease)) return@cancel
+        presentation.pendingSettleVelocity = 0f
+        backScope.launch {
+            presentation.trackSettle(phase = NavSettlePhase.Cancel, releaseVelocity = 0f) { onFrame ->
+                presentation.animatedTop.settleCancel(
+                    target = topIndex.toFloat(),
+                    spec = topMotion.cancel,
+                    onFrame = onFrame,
+                )
+            }
+            presentation.gesture = null
+        }
+    }
+    PredictiveBackHandlerWithSessions(
         enabled = backStack.size > 1,
-        onProgress = { events ->
+        onProgress = { sessionId, events ->
+            val session = PredictiveBackSession(ownershipLease = predictiveBackOwnership.acquire())
+            predictiveBackSessions[sessionId] = session
+            presentation.pendingSettleVelocity = 0f
             // Per-gesture trackers: the initial touch anchors vertical-follow transitions; a
             // least-squares velocity tracker over the timestamped progress stream estimates the
             // release velocity (progress-units/sec), as the reference feeds a velocity tracker
@@ -443,15 +507,23 @@ private fun NavDisplayLayout(
                     if (event.frameTimeMillis > lastTimeMillis) {
                         velocityTracker.addDataPoint(event.frameTimeMillis, event.progress)
                         lastTimeMillis = event.frameTimeMillis
-                        presentation.pendingSettleVelocity = -velocityTracker.calculateVelocity()
+                        val progressVelocity = velocityTracker.calculateVelocity()
+                        session.progressVelocity = progressVelocity
+                        if (predictiveBackOwnership.generation == session.ownershipLease) {
+                            presentation.pendingSettleVelocity = -progressVelocity
+                        }
                     }
                     lastEventNanos = gestureClock.elapsedNow().inWholeNanoseconds
-                    presentation.gesture = NavGesture(
+                    val gesture = NavGesture(
                         progress = event.progress,
                         swipeEdge = event.swipeEdge,
                         touchY = event.touchY,
                         initialTouchY = initialTouchY,
                     )
+                    session.gesture = gesture
+                    if (predictiveBackOwnership.generation == session.ownershipLease) {
+                        presentation.gesture = gesture
+                    }
                 },
                 animatedTop = presentation.animatedTop,
                 topIndex = topIndex,
@@ -461,26 +533,45 @@ private fun NavDisplayLayout(
             // move's speed; treat such a release as a calm drop instead of a fling.
             val restNanos = gestureClock.elapsedNow().inWholeNanoseconds - lastEventNanos
             if (restNanos > PREDICTIVE_BACK_REST_MILLIS * NANOS_PER_MILLI) {
-                presentation.pendingSettleVelocity = 0f
-            }
-        },
-        onCommit = {
-            // Pop synchronously; convergence is owned by the renderer. The pop retargets
-            // animateTopTo, which picks the programmatic curve for a from-rest discrete back
-            // (identical to a programmatic pop) and the velocity-continuous spring when the
-            // gesture left the float mid-flight. The gesture context stays frozen through the
-            // settle and is cleared when the leaving entry unloads.
-            currentOnBack.value()
-        },
-        onCancel = {
-            presentation.pendingSettleVelocity = 0f
-            backScope.launch {
-                presentation.trackSettle(phase = NavSettlePhase.Cancel, releaseVelocity = 0f) { onFrame ->
-                    presentation.animatedTop.settleCancel(target = topIndex.toFloat(), spec = topMotion.cancel, onFrame = onFrame)
+                session.progressVelocity = 0f
+                if (predictiveBackOwnership.generation == session.ownershipLease) {
+                    presentation.pendingSettleVelocity = 0f
                 }
-                presentation.gesture = null
             }
         },
+        onCommit = commit@{ sessionId ->
+            if (sessionId == null) {
+                // A bare completion (Desktop ESC / programmatic back) is discrete and must commit
+                // regardless of any pointer-dismiss gesture currently stored in presentation.
+                currentOnBack.value()
+                return@commit
+            }
+            val session = predictiveBackSessions[sessionId] ?: return@commit
+            val progressVelocity = session.progressVelocity
+            // The platform has already classified this terminal callback as completion. Accept it
+            // regardless of progress when horizontal velocity is neutral (for example, when the
+            // finger lifts vertically); only strong return motion may override an OEM completion.
+            val shouldCommit = navBackCompletionDecision(velocity = progressVelocity)
+            if (shouldCommit) {
+                predictiveBackSessions.remove(sessionId)
+                if (predictiveBackOwnership.generation == session.ownershipLease) {
+                    presentation.pendingSettleVelocity = -progressVelocity
+                }
+                // Pop synchronously; convergence is owned by the renderer. The pop retargets
+                // animateTopTo, which picks the programmatic curve for a from-rest discrete back
+                // (identical to a programmatic pop) and the velocity-continuous spring when the
+                // gesture left the float mid-flight. The gesture context stays frozen through the
+                // settle and is cleared when the leaving entry unloads.
+                try {
+                    currentOnBack.value()
+                } finally {
+                    predictiveBackOwnership.release(session.ownershipLease)
+                }
+            } else {
+                cancelPredictiveBack(sessionId)
+            }
+        },
+        onCancel = cancelPredictiveBack,
     )
 
     // Unload entries that have finished leaving — either they slid fully off the front edge
@@ -549,11 +640,11 @@ private fun NavDisplayLayout(
         // The unified swipe recognizer lives on the DISPLAY CONTAINER, not on the top entry's host:
         // the host's hit-rect follows its graphicsLayer translation, so early in a push most of the
         // screen belongs to the covered layer below and an interrupting back-swipe could never
-        // engage. The container sees every pointer on the Initial pass parent-first — before any
-        // entry's nested scroll or input-blocking modifier — keeping the two-phase claiming
-        // contract (invariant 4) intact while making the whole screen grabbable at any point of an
-        // in-flight transition. At rest the behavior is unchanged (the settled top host was
-        // full-screen anyway).
+        // engage. The container sees every pointer, while the recognizer's engagement phase waits
+        // until descendants have had the Main pass so same-axis interactive content gets first
+        // refusal. Once navigation claims a sequence it still consumes from the Initial pass. This
+        // keeps the whole screen grabbable at any point of an in-flight transition without stealing
+        // slider or scroll gestures. At rest the settled top host was full-screen anyway.
         modifier = modifier
             .onSizeChanged { layoutSize = it }
             .navSwipeDismissImpl(
@@ -564,6 +655,7 @@ private fun NavDisplayLayout(
                 topIndex = topIndex,
                 motion = topMotion,
                 settleSink = presentation,
+                externalGestureOwnership = { predictiveBackOwnership.generation },
                 onCommit = currentOnBack.value,
                 onCancel = {},
                 onGesture = { presentation.gesture = it },
@@ -790,7 +882,6 @@ private fun NavEntryHost(
     // Per-entry state scopes. The lifecycle owner is remembered per host; the saveable holder and the
     // view-model store registry are display-level and passed from NavDisplayLayout, so the entry's
     // ViewModelStore outlives this host (depth culling must not clear it).
-    val vmOwner = rememberNavEntryViewModelStoreOwner(viewModelStores, entry.contentKey)
     val maxLifecycle = Lifecycle.State.entries[depthBuckets and DEPTH_BUCKET_LIFECYCLE_MASK]
     val lifecycleOwner = rememberNavEntryLifecycleOwner(maxLifecycle)
 
@@ -874,9 +965,12 @@ private fun NavEntryHost(
 
     Box(modifier = entryModifier.then(clipModifier).then(blockInputModifier).then(opaqueInputModifier)) {
         ProvideNavEntryBackScope(entryDispatcherOwner) {
-            ProvideNavEntryViewModelStore(vmOwner) {
-                ProvideNavEntryLifecycle(lifecycleOwner) {
-                    stateHolder.EntryStateContent(entry.contentKey) {
+            // The owner is created inside the entry's saveable scope so the SavedStateRegistryOwner it
+            // wires into the CreationExtras is the entry's own (SavedStateHandle, Hilt).
+            stateHolder.EntryStateContent(entry.contentKey) {
+                val vmOwner = rememberNavEntryViewModelStoreOwner(viewModelStores, entry.contentKey)
+                ProvideNavEntryViewModelStore(vmOwner) {
+                    ProvideNavEntryLifecycle(lifecycleOwner) {
                         movableContent { entry.Content() }
                     }
                 }
