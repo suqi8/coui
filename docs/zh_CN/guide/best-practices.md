@@ -1,6 +1,6 @@
 # 最佳实践
 
-COUI 基于 [Miuix](https://github.com/compose-miuix-ui/miuix) 构建，二者共享同一套组件 API，因此 Miuix 生态中的实践经验同样适用于 COUI。以下是一些基于 COUI 或 Miuix 创建的示例应用，它们展示了如何在实际项目中应用组件和设计理念。
+以下是基于 COUI 创建的示例应用，它们展示了如何在实际项目中应用组件和设计理念。
 
 ## 示例应用
 本项目自身的示例应用展示了如何使用 COUI 已包含的所有组件构建界面。您可以在示例应用中找到各种组件的用法和示例，帮助您更好地理解和使用 COUI UI 库。
@@ -11,8 +11,8 @@ COUI 基于 [Miuix](https://github.com/compose-miuix-ui/miuix) 构建，二者�
 
 | 项目 | 简介 |
 | --- | --- |
-| [OShin](https://github.com/suqi8/OShin) | 适用于 OPPO 系解锁设备的 Xposed 大杂烩模块，充分展示了如何以 COUI 为基础创建更多样的组件 |
 | [NPatch](https://github.com/7723mod/NPatch) | 基于 LSPatch / LSPosed 的免 Root Xposed 框架，管理器界面使用 COUI 构建 |
+| [OShin](https://github.com/suqi8/OShin) | 适用于 OPPO 系解锁设备的 Xposed 大杂烩模块，充分展示了如何以 COUI 为基础创建更多样的组件 |
 | [AppMarket](https://github.com/HSSkyBoy/AppMarket) | 开源多源应用商店 |
 | [bdFun](https://github.com/QxTeak/bdFun) | 轻快、简洁的第三方哔哩哔哩客户端 |
 | [c17-statusbar](https://github.com/SANWU5/c17-statusbar) | 面向 ColorOS 17 SystemUI 的状态栏美化模块（LibXposed） |
@@ -47,35 +47,3 @@ COUI 基于 [Miuix](https://github.com/compose-miuix-ui/miuix) 构建，二者�
 | [CAM](https://github.com/WindSakura/CAM) | 跨平台本地素材导入与归档工具（Tauri + Compose WasmJs） |
 | [Jean-Calcul-Assistant](https://github.com/Loe159/Jean-Calcul-Assistant) | 衍生自 ETA 的 Android 助手，界面使用 COUI |
 | [Z10-Vip](https://github.com/minhkhoi1516/Z10-Vip) | 适用于 iQOO Z10 Turbo Pro 的一体化 LSPosed 模块 |
-
-## Miuix 生态项目
-
-COUI 与 Miuix 共享组件 API，以下 Miuix 项目同样值得参考。
-
-### Updater-KMP
-
-[Updater-KMP](https://github.com/YuKongA/Updater-KMP) 是一个使用 Kotlin 多平台技术开发的获取小米系统更新的工具。该项目展示了如何利用 Miuix UI 组件构建跨平台一致的用户界面。
-
-### StatusBarLyric
-
-[StatusBarLyric](https://github.com/Block-Network/StatusBarLyric) 是一个在状态栏显示正在播放音乐歌词的 Xposed 应用。该项目展示了如何将 Miuix 组件与 Xposed 结合下的使用。
-
-### XiaomiHelper
-
-[XiaomiHelper](https://github.com/HowieHChen/XiaomiHelper) 是一个适用于 Xiaomi 解锁设备的 Xposed 大杂烩模块，提供多种系统优化和功能增强选项。该项目展示了如何使用 Miuix 构建复杂的多功能应用。
-
-### HyperStar
-
-[HyperStar](https://github.com/YunZiA/HyperStar) 是一个适用于 Xiaomi 解锁设备的 Xposed 系统界面自定义模块。该项目展示了 Miuix 在复杂界面布局中的应用。
-
-### Payload-Dumper-Compose
-
-[Payload-Dumper-Compose](https://github.com/rcmiku/Payload-Dumper-Compose) 是一个基于 Jetpack Compose 的安卓系统镜像提取工具。
-
-### 词幕
-
-[Lyricon](https://github.com/proify/lyricon) 是一个为安卓系统扩展状态栏歌词的 Xposed 模块。
-
-### InstallerX Revived
-
-[InstallerX Revived](https://github.com/wxxsfxyzm/InstallerX-Revived) 是一款现代化的 Android 包安装器，支持切换 Material 3/Miuix 设计风格，全面兼容各类文件格式，并可通过 Shizuku 或 Root 实现高级安装功能。
