@@ -2,7 +2,7 @@
 
 Two files to copy into the app (any package; shown as `ui`). They are the same pattern the COUI example app ships, without its app-specific settings. Requires `coui-ui`, `coui-blur` and `coui-icons` (the back arrow `COUIIcons.Back`).
 
-- `CouiBlur.kt` — the page backdrop and the bridges that hand it to coui-ui (top bar glow, dialogs / sheets, popups, buttons and floating bars).
+- `CouiBlur.kt` — the page backdrop and the bridges that hand it to coui-ui (top bar glow, popups, dialogs / sheets, buttons and floating bars).
 - `CouiPage.kt` — `CouiPageScaffold` (any content), `CouiPage` (a lazy list page) and `isWideWindow()`.
 
 Turn the material blur off app-wide by providing `LocalCouiBlurEnabled provides false` (e.g. from a setting).
@@ -13,11 +13,9 @@ Turn the material blur off app-wide by providing `LocalCouiBlurEnabled provides 
 package ui
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import io.github.suqi8.coui.kmp.blur.Backdrop
 import io.github.suqi8.coui.kmp.blur.LayerBackdrop
 import io.github.suqi8.coui.kmp.blur.MaterialBlendMode
@@ -72,7 +70,10 @@ fun rememberMaterialBackdropProvider(backdrop: Backdrop?): MaterialBackdropProvi
     }
 }
 
-/** Bridges a backdrop to coui-ui's `LocalPopupMaterialBlur` (dropdowns, list popups, context menus). */
+/**
+ * Bridges a backdrop to coui-ui's `LocalPopupMaterialBlur` (dropdowns, list popups, context menus)
+ * and `LocalPanelMaterialBlur` (every Overlay dialog and bottom sheet, the library's own included).
+ */
 @Composable
 fun rememberPopupMaterialBlur(backdrop: Backdrop?): MaterialBlurProvider? {
     val active = LocalCouiBlurEnabled.current && backdrop != null && isRuntimeShaderSupported()
@@ -85,31 +86,6 @@ fun rememberPopupMaterialBlur(backdrop: Backdrop?): MaterialBlurProvider? {
             null
         }
     }
-}
-
-/**
- * The COUI 17 blurred panel of a dialog or bottom sheet: pass [backgroundModifier] and
- * [backgroundColor] to the component's `backgroundModifier` / `backgroundColor`.
- */
-@Immutable
-class PanelBlur(val backgroundModifier: Modifier, val backgroundColor: Color)
-
-/**
- * Returns the panel blur for the page behind, or null (keep the opaque surface).
- *
- * @param style e.g. `MaterialBlurDefaults::dialog` or `MaterialBlurDefaults::bottomSheet`.
- */
-@Composable
-fun panelBlur(style: (isDark: Boolean) -> MaterialBlurStyle): PanelBlur? {
-    val backdrop = LocalPageBackdrop.current
-    if (!LocalCouiBlurEnabled.current || backdrop == null || !isRuntimeShaderSupported()) return null
-    return PanelBlur(
-        backgroundModifier = Modifier.couiMaterialBlur(
-            backdrop = backdrop,
-            style = style(COUITheme.colorScheme.isDark),
-        ),
-        backgroundColor = Color.Transparent,
-    )
 }
 
 private fun MaterialBackdropSpec.toViewBlurStyle(): ViewBlurStyle = ViewBlurStyle(
@@ -133,7 +109,7 @@ private fun MaterialBlurSpec.toMaterialBlurStyle(): MaterialBlurStyle = Material
 )
 ```
 
-Dialog usage (put it in `CouiPage(overlays = { … })`; `DialogButtonBar`, `DialogButtonBarAction` and `DialogDefaults` are in `io.github.suqi8.coui.kmp.layout`):
+Dialog usage (put it in `CouiPage(overlays = { … })`; `DialogButtonBar` and `DialogButtonBarAction` are in `io.github.suqi8.coui.kmp.layout`):
 
 ```kotlin
 @Composable
@@ -143,15 +119,13 @@ fun ClearCacheDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val blur = panelBlur(MaterialBlurDefaults::dialog) // MaterialBlurDefaults::bottomSheet for sheets
+    // The panel blur, its material stroke and the material buttons come from the page's
+    // LocalPanelMaterialBlur (CouiPageScaffold provides it): no blur parameters here.
     OverlayDialog(
         show = show,
         modifier = modifier,
         title = stringResource(Res.string.clear_cache_title),
         summary = stringResource(Res.string.clear_cache_summary),
-        backgroundModifier = blur?.backgroundModifier ?: Modifier,
-        backgroundColor = blur?.backgroundColor ?: DialogDefaults.backgroundColor(),
-        materialStroke = blur != null, // COUI 17 edge light on blurred panels
         onDismissRequest = onDismiss,
     ) {
         DialogButtonBar(
@@ -164,7 +138,7 @@ fun ClearCacheDialog(
 }
 ```
 
-`OverlayBottomSheet` takes the same `backgroundModifier` / `backgroundColor` / `materialStroke` (`BottomSheetDefaults.backgroundColor()` as the fallback). `Window*` variants render in their own platform window: do not blur them with the page backdrop (its coordinates are the main window's). Read the component's signature before adding other parameters.
+Every `Overlay*` dialog and sheet (`OverlayBottomSheet`, the list / input / loading dialogs, and the dialogs `ListPreference`, `EditTextPreference` and the spinner open) blurs the same way: with the dialog or bottom-sheet preset, a transparent fill and the material stroke. `materialBlur = false` keeps one opaque. `Window*` variants render in their own platform window and stay opaque (the page backdrop's coordinates are the main window's). Read the component's signature before adding other parameters.
 
 ## CouiPage.kt
 
@@ -223,6 +197,7 @@ import io.github.suqi8.coui.kmp.blur.LayerBackdrop
 import io.github.suqi8.coui.kmp.blur.TopAppBarGlow
 import io.github.suqi8.coui.kmp.blur.layerBackdrop
 import io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop
+import io.github.suqi8.coui.kmp.effect.LocalPanelMaterialBlur
 import io.github.suqi8.coui.kmp.effect.LocalPopupMaterialBlur
 import io.github.suqi8.coui.kmp.icon.COUIIcons
 import io.github.suqi8.coui.kmp.icon.extended.Back
@@ -351,6 +326,7 @@ fun CouiPageScaffold(
             CompositionLocalProvider(
                 LocalPageBackdrop provides backdrop,
                 LocalPopupMaterialBlur provides popupBlur,
+                LocalPanelMaterialBlur provides popupBlur,
             ) {
                 content(scope)
             }

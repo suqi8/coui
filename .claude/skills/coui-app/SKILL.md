@@ -56,7 +56,9 @@ A "dark mode" switch on some page writes `settings.colorMode`; it does not hold 
 6. **No hard-coded user-facing text**: Compose resources, `values/` + `values-zh/` (section 7).
 7. **Haptics**: library widgets fire their own. For custom interactions: `val haptic = rememberCouiHaptic(); haptic(CouiHapticEffect.Switch)`.
 8. **A top-bar search is linked with the bar, like the ColorOS Settings search.** A search box under a top bar that the user types into is always `TopAppBarSearchBar` + `rememberTopAppBarSearchState` passed to the bar (`CouiPageScaffold(topBarSearchState = …)`), with the page under `Modifier.topAppBarSearchContent(state)` and the results in their own list under `Modifier.topAppBarSearchResults(state)` (section 3). Never a static `TopAppBarSearchSlot` + `InputField` that filters in place, never a second search row swapped in for the bar, never a separate search page. `TopAppBarSearchSlot` is only for a capsule that opens something else.
-9. **Your own composables follow the library conventions**: required params, then `modifier: Modifier = Modifier` (any second `Modifier` param right after it), then defaulted params, trailing content lambda; every public composable that emits UI takes a `modifier` and applies it to its root; a `Defaults` object for dimensions and colour factories; `@Immutable` colour classes.
+9. **A floating bottom bar always has its fade.** Every page with a `FloatingNavigationBar` (or a floating toolbar at the bottom) puts `FloatingNavigationBarScrim(Modifier.align(Alignment.BottomCenter))` over the page content, inside the box the bar's material records and below the bar: the page-colour gradient (transparent → 80%) that ColorOS 17 apps draw under the bar and the gesture area. It is a colour fade, not a blur; do not replace it with a progressive blur.
+10. **Material buttons over colour or images get their own backdrop.** A transparent-type button (or any material button meant to show what is behind it) laid over a coloured block or an image must sit next to a recorded copy of that background, provided through `LocalMaterialBackdrop` (references/scaffold.md). Without one it falls back to its translucent fill and the COUI 17 glass is lost.
+11. **Your own composables follow the library conventions**: required params, then `modifier: Modifier = Modifier` (any second `Modifier` param right after it), then defaulted params, trailing content lambda; every public composable that emits UI takes a `modifier` and applies it to its root; a `Defaults` object for dimensions and colour factories; `@Immutable` colour classes.
 
 ## 3. A page
 
@@ -171,7 +173,7 @@ Icons in rows go in `startAction` (`Modifier.size(24.dp)`, tinted `colorScheme.p
 
 - Put them in `CouiPage(overlays = { … })` (or anywhere inside `CouiPageScaffold`'s content), keep the `show` flag in page state.
 - Buttons: `DialogButtonBar(negative = DialogButtonBarAction(cancel) { … }, positive = DialogButtonBarAction(ok) { … })`. A destructive action goes in the `neutral` slot, which COUI draws in the error colour; `recommended = true` makes the primary-filled button. The bar stacks itself when labels do not fit.
-- Blur: `panelBlur(MaterialBlurDefaults::dialog)` / `::bottomSheet` from `CouiBlur.kt` → `backgroundModifier`, `backgroundColor`, and `materialStroke = blur != null`. Snippet in `references/scaffold.md`.
+- Blur: automatic. `CouiPageScaffold` provides `LocalPanelMaterialBlur`, so every `Overlay*` dialog and sheet opened from the page (the library's own `ListPreference` / `EditTextPreference` / spinner dialogs included) blurs with the COUI 17 preset, the material stroke and material buttons. Do not pass `backgroundModifier` / `backgroundColor` / `materialStroke` for it; `materialBlur = false` keeps one opaque. Snippet in `references/scaffold.md`.
 - `Window*` variants open a platform window (use outside any Scaffold); do not give them the page blur.
 
 ## 6. Material blur (COUI 17)
@@ -179,7 +181,7 @@ Icons in rows go in `startAction` (`Modifier.size(24.dp)`, tinted `colorScheme.p
 ColorOS 17 blurs what is behind bars, dialogs, sheets, menus and buttons. In COUI you:
 
 1. Record the page into a backdrop (`rememberLayerBackdrop { drawRect(background); drawContent() }` + `Modifier.layerBackdrop(backdrop)` on the content container).
-2. Hand it to whoever sits **outside** that recording: the top bar `glow` (`TopAppBarGlow`, with a transparent bar `color`), dialogs and sheets (`Modifier.couiMaterialBlur`), popups (`LocalPopupMaterialBlur`), buttons / floating bars / FAB / toolbars (`LocalMaterialBackdrop`).
+2. Hand it to whoever sits **outside** that recording: the top bar `glow` (`TopAppBarGlow`, with a transparent bar `color`), dialogs and sheets (`LocalPanelMaterialBlur`), popups (`LocalPopupMaterialBlur`), buttons / floating bars / FAB / toolbars (`LocalMaterialBackdrop`).
 3. Never let an element sample a backdrop that records itself (self-sampling): buttons inside page content cannot use the page backdrop.
 4. Gate on `isRuntimeShaderSupported()` and the user's setting; return `null` providers otherwise so components keep COUI's opaque fallback.
 
@@ -226,6 +228,8 @@ Run through `references/pitfalls.md`, then check:
 - every `Card` has its 16dp page and gap padding; no hex colours, hand-made dividers or padding on row icons;
 - all user-facing strings in both languages; no display text as state;
 - a search the user types into under a top bar is a `TopAppBarSearchBar` linked with the bar through `rememberTopAppBarSearchState` (core rule 8), not a static slot or a swapped-in row;
+- every page with a floating bottom bar draws `FloatingNavigationBarScrim` under it (core rule 9), and lists leave the bar height as bottom padding;
+- material buttons over a coloured block or an image have a recorded backdrop of it (core rule 10);
 - every `OverlayListPopup` / `WindowListPopup` shares a `Box` with the button that opens it, never sits directly in a top bar `actions` row or another spaced `Row`;
 - dark mode looks right (`COUITheme.colorScheme.isDark` drives the blur presets);
 - the project's formatter / ktlint passes (Compose rules: modifier on public composables and in the right position, no reused content slots, single root emitter, line length).
