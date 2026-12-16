@@ -1,5 +1,45 @@
 # 升级指南
 
+## 2.2.0 → 2.3.0
+
+2.3.0 让页面滚动和打开的开销更小，库自己打开的对话框与底部弹窗也能使用 COUI 17 模糊，并移植了上游 Miuix 的修复。移除了一个参数。
+
+### Chip 移除 `materialEffect`
+
+`Chip`、`SuggestionChip`、`IconChip` 和 `ChipGroup` 恢复 2.1.0 的普通 COUIChip 填充，`materialEffect` 参数被移除：传过这个参数的地方直接删掉即可。`ChipTab` 保留材质，需要 COUI 17 玻璃效果的一行请用 ChipTab。
+
+```kotlin
+// 之前
+Chip(selected = selected, onClick = { selected = !selected }, label = "推荐", materialEffect = false)
+
+// 之后
+Chip(selected = selected, onClick = { selected = !selected }, label = "推荐")
+```
+
+### 对话框与底部弹窗模糊
+
+在页面外层提供 `LocalPanelMaterialBlur`（与 `LocalPopupMaterialBlur` 一样是 `MaterialBlurProvider`），从这里打开的所有 Overlay 对话框和底部弹窗都会使用 COUI 17 窗口模糊，包括库自己打开的（`ListPreference`、`EditTextPreference`、下拉与选择器对话框）。不提供则没有变化。自带 `backgroundModifier` 的面板保持原样，`materialBlur = false` 可让单个面板保持不透明。详见[模糊](./blur.md)。
+
+### Backdrop
+
+- `rememberLayerBackdrop(backgroundColor = …)` 只在捕获层里把不透明底色画在内容之后，内容每帧只录制一次，屏幕显示与捕获共用。自定义 `onDraw` 仍会把内容再录一遍，所以请把 `onDraw = { drawRect(background); drawContent() }` 改成 `backgroundColor = background`。
+- 位于自身 backdrop 所录制内容之内的 `drawBackdrop` 使用者，现在会跳过效果，而不是采样包含自己的图层（在 Skia 平台上这会导致栈溢出）。
+
+### 性能
+
+- 滚动时顶栏光晕、滚动条和滑块不再每帧重组，列表行不再为按住和选中各自启动 effect。`TopAppBarGlow` 新增以 lambda 传入偏移的重载，在绘制时读取：传 `scrollOffsetPx = { scrollBehavior.state.glowScrollOffsetPx }`。`Float` 重载仍然保留。
+- 打开页面时组合更少：焦点描边改由修饰节点绘制，开关和徽标在值变化之前不启动动画，偏好行在 `endActions` 为空时不放置容器。
+
+### 其他行为变化
+
+- 在 Android 17（ColorOS 17）上，预测性返回重新上报进度；`COUITheme` 会为其窗口恢复。
+- `COUIScrollBehavior` 顶栏在鼠标滚轮或触控板滚动后会自动收展到位；共用同一状态的固定顶栏与可折叠顶栏保持同步。
+- 导航手势让子组件的拖动先于返回滑动生效，预测性返回会话遵循平台的完成判定（移植自上游）。
+- 级联子菜单在条目重建后跟随对应条目；对话框在关闭过程中重新打开会从干净状态开始。
+- `Scaffold` 会排除其上层已消费的 insets，snackbar 保持在底部悬浮工具栏之上。
+- `BasicComponent` 在无界宽度下测量时报告自身宽度。
+- 没有 backdrop 的 ChipTab 会把材质压平到其后方的颜色上（`LocalMaterialPageColor`，由 `Scaffold` 和 `Card` 提供），在 `backgroundWithCard` 页面上不再发白消失。
+
 ## 2.1.0 → 2.2.0
 
 2.2.0 在 ColorOS 17 真机上校准了 COUI 17，并按 ColorOS 源码重新实现了阴影与材质。没有移除公开 API；下面这些变化会影响外观或行为。

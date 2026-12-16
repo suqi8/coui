@@ -1,5 +1,68 @@
 # Upgrading
 
+## 2.2.0 → 2.3.0
+
+2.3.0 makes pages cheaper to scroll and to open, lets the library's own dialogs and sheets take the
+COUI 17 blur, and ports fixes from upstream Miuix. One parameter is removed.
+
+### Chips lose `materialEffect`
+
+`Chip`, `SuggestionChip`, `IconChip` and `ChipGroup` go back to the plain COUIChip fills of 2.1.0, and
+their `materialEffect` parameter is removed: delete the argument where you passed it. `ChipTab` keeps
+the material, so rows that want the COUI 17 glass use chip tabs.
+
+```kotlin
+// Before
+Chip(selected = selected, onClick = { selected = !selected }, label = "Recommended", materialEffect = false)
+
+// After
+Chip(selected = selected, onClick = { selected = !selected }, label = "Recommended")
+```
+
+### Blurred dialogs and sheets
+
+Provide `LocalPanelMaterialBlur` (a `MaterialBlurProvider`, like `LocalPopupMaterialBlur`) around a page
+and every Overlay dialog and bottom sheet opened from it blurs with the COUI 17 window blur, including
+the ones the library opens itself (`ListPreference`, `EditTextPreference`, the dropdown and spinner
+dialogs). Without a provider nothing changes. A panel with its own `backgroundModifier` keeps it, and
+`materialBlur = false` keeps one opaque. See [Blur](./blur.md).
+
+### Backdrops
+
+- `rememberLayerBackdrop(backgroundColor = …)` paints an opaque colour behind the content in the
+  capture only, and records the content once per frame for the screen and the capture together. A
+  custom `onDraw` still records the content a second time, so replace an
+  `onDraw = { drawRect(background); drawContent() }` with `backgroundColor = background`.
+- A `drawBackdrop` consumer inside the content its own backdrop records now skips the effect instead of
+  sampling a layer that contains itself (on Skia targets that overflowed the stack).
+
+### Performance
+
+- Scrolling no longer recomposes the top bar glow, the scroll bar or sliders on every frame, and list
+  rows no longer start effects for hold-down and selection. `TopAppBarGlow` also takes the offset as a
+  lambda, read while drawing: pass `scrollOffsetPx = { scrollBehavior.state.glowScrollOffsetPx }`. The
+  `Float` overload stays.
+- Opening a page composes less: the focus ring is drawn by a modifier node, switches and badges start
+  no animation until their value changes, and preference rows place no container for empty
+  `endActions`.
+
+### Other behaviour changes
+
+- On Android 17 (ColorOS 17), predictive back reports its progress again; `COUITheme` restores it for
+  its window.
+- A `COUIScrollBehavior` top bar settles after a mouse wheel or touchpad scroll, and a pinned and a
+  collapsible bar that share one state stay in sync.
+- Navigation gestures let a child's drag win before the back swipe, and predictive back sessions
+  respect the platform's completion (ported from upstream).
+- An open cascading sub menu follows its item when the entries are rebuilt, and a dialog reopened
+  while it closes starts clean.
+- `Scaffold` excludes insets consumed above it, and its snackbar stays above a bottom-docked floating
+  toolbar.
+- `BasicComponent` measured under an unbounded width reports its own width.
+- Chip tabs without a backdrop flatten their material over the colour behind them
+  (`LocalMaterialPageColor`, provided by `Scaffold` and `Card`), so they no longer fade out on
+  `backgroundWithCard` pages.
+
 ## 2.1.0 → 2.2.0
 
 2.2.0 calibrates COUI 17 on a ColorOS 17 device and ports its shadows and materials from the ColorOS
