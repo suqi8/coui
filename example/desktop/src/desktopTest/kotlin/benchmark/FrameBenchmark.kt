@@ -211,5 +211,5 @@ class BenchmarkResult(
     }
 }
 
-private const val TOP_COMPOSABLES = 30
+private const val TOP_COMPOSABLES = 70
 private const val TOP_ROOTS = 15
