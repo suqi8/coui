@@ -2,21 +2,28 @@
 // SPDX-License-Identifier: Apache-2.0
 package io.github.suqi8.coui.kmp.basic
 
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.AnimationVector
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.TwoWayConverter
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -33,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
@@ -40,6 +48,8 @@ import androidx.compose.ui.unit.offset
 import io.github.suqi8.coui.kmp.squircle.addLegacySquircleRect
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.theme.PlatformDefaultFontFamily
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
 
@@ -188,10 +198,10 @@ private fun BadgeScaleVisibility(
     visible: Boolean,
     content: @Composable (scaleModifier: Modifier) -> Unit,
 ) {
-    val scale = animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(durationMillis = BadgeDefaults.ScaleAnimDurationMillis, easing = WidthAnimEasing),
-        label = "badgeScale",
+    val scale = animateOnChange(
+        target = if (visible) 1f else 0f,
+        converter = Float.VectorConverter,
+        spec = BadgeScaleSpec,
     )
     // The scale is read in the layer only: composition just follows the ends of the animation.
     val atRest by remember(scale) { derivedStateOf { scale.value == 1f } }
@@ -289,11 +299,7 @@ private fun CapsuleBadge(
     modifier: Modifier = Modifier,
 ) {
     // The width is read in the layout and draw phases only, so the 517ms resize does not recompose.
-    val width = animateDpAsState(
-        targetValue = targetWidth,
-        animationSpec = tween(durationMillis = WidthAnimDurationMillis, easing = WidthAnimEasing),
-        label = "badgeWidth",
-    )
+    val width = animateOnChange(target = targetWidth, converter = Dp.VectorConverter, spec = BadgeWidthSpec)
     val density = LocalDensity.current
     val fontSize = with(density) { BadgeDefaults.TextSize.toSp() }
     val containerColor = colors.containerColor
@@ -340,26 +346,105 @@ private fun CapsuleBadge(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Crossfade(
-            targetState = if (ellipsis) null else label,
-            modifier = Modifier.matchParentSize(),
-            animationSpec = tween(durationMillis = CountFadeDurationMillis, easing = CountFadeEasing),
-            label = "badgeCount",
-        ) { targetLabel ->
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                if (targetLabel != null) {
-                    Text(
-                        text = targetLabel,
-                        color = colors.contentColor,
-                        fontSize = fontSize,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                    )
-                } else {
-                    BadgeEllipsis(colors.contentColor)
-                }
-            }
+        BadgeLabelCrossfade(
+            target = if (ellipsis) null else label,
+            color = colors.contentColor,
+            fontSize = fontSize,
+        )
+    }
+}
+
+/**
+ * Cross-fades the capsule's label when it changes (the old one fades out while the new one fades
+ * in), like a Crossfade, but a badge at rest composes only its label: no transition, no effect.
+ */
+@Composable
+private fun BoxScope.BadgeLabelCrossfade(
+    target: String?,
+    color: Color,
+    fontSize: TextUnit,
+) {
+    val scope = rememberCoroutineScope()
+    val fade = remember { BadgeLabelFade(target) }
+    if (target != fade.shown) SideEffect { fade.show(target, scope) }
+    val outgoing = fade.outgoing
+    if (outgoing != null) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .graphicsLayer { alpha = 1f - fade.progress.value },
+            contentAlignment = Alignment.Center,
+        ) {
+            BadgeLabel(outgoing.label, color, fontSize)
         }
+    }
+    Box(
+        modifier = Modifier
+            .matchParentSize()
+            .then(if (outgoing != null) Modifier.graphicsLayer { alpha = fade.progress.value } else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        BadgeLabel(fade.shown, color, fontSize)
+    }
+}
+
+@Composable
+private fun BadgeLabel(label: String?, color: Color, fontSize: TextUnit) {
+    if (label != null) {
+        Text(text = label, color = color, fontSize = fontSize, fontWeight = FontWeight.Medium, maxLines = 1)
+    } else {
+        BadgeEllipsis(color)
+    }
+}
+
+/** The label a fading-out capsule still shows; null itself means the ellipsis. */
+private class OutgoingLabel(val label: String?)
+
+private class BadgeLabelFade(initial: String?) {
+    var shown by mutableStateOf(initial)
+        private set
+    var outgoing by mutableStateOf<OutgoingLabel?>(null)
+        private set
+    val progress = Animatable(1f)
+
+    fun show(label: String?, scope: CoroutineScope) {
+        if (label == shown) return
+        outgoing = OutgoingLabel(shown)
+        shown = label
+        scope.launch {
+            progress.snapTo(0f)
+            progress.animateTo(1f, BadgeLabelFadeSpec)
+            outgoing = null
+        }
+    }
+}
+
+/**
+ * The value of [target], animated with [spec] whenever it changes. Unlike `animate*AsState`, a
+ * value that never changes starts no coroutine and composes no effect.
+ */
+@Composable
+private fun <T, V : AnimationVector> animateOnChange(
+    target: T,
+    converter: TwoWayConverter<T, V>,
+    spec: AnimationSpec<T>,
+): State<T> {
+    val scope = rememberCoroutineScope()
+    val animation = remember { OnChangeAnimation(target, converter) }
+    if (target != animation.target) SideEffect { animation.animateTo(target, spec, scope) }
+    return animation.value
+}
+
+private class OnChangeAnimation<T, V : AnimationVector>(initial: T, converter: TwoWayConverter<T, V>) {
+    private val animatable = Animatable(initial, converter)
+    val value: State<T> get() = animatable.asState()
+    var target: T = initial
+        private set
+
+    fun animateTo(target: T, spec: AnimationSpec<T>, scope: CoroutineScope) {
+        if (target == this.target) return
+        this.target = target
+        scope.launch { animatable.animateTo(target, spec) }
     }
 }
 
@@ -499,3 +584,9 @@ internal val CountFadeEasing = Easing { fraction -> (cos((fraction + 1) * PI) / 
 
 /** COUIMoveEaseInterpolator, shared by the width and show / hide animations. */
 private val WidthAnimEasing = CubicBezierEasing(0.3f, 0f, 0.1f, 1f)
+
+private val BadgeScaleSpec = tween<Float>(durationMillis = BadgeDefaults.ScaleAnimDurationMillis, easing = WidthAnimEasing)
+
+private val BadgeWidthSpec = tween<Dp>(durationMillis = WidthAnimDurationMillis, easing = WidthAnimEasing)
+
+private val BadgeLabelFadeSpec = tween<Float>(durationMillis = CountFadeDurationMillis, easing = CountFadeEasing)
