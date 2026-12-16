@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -31,20 +32,36 @@ private val DefaultOnDraw: ContentDrawScope.() -> Unit = { drawContent() }
  * Use [Modifier.layerBackdrop][layerBackdrop] on the content container to capture its
  * rendered output, then pass this [LayerBackdrop] to blur modifiers.
  *
- * The instance is keyed only on [graphicsLayer]; [onDraw] is read via [rememberUpdatedState]
- * so a fresh lambda each frame does not rebuild the backdrop and reset its layer coordinates.
+ * The instance is keyed only on [graphicsLayer]; [backgroundColor] and [onDraw] are read via
+ * [rememberUpdatedState] so a fresh lambda each frame does not rebuild the backdrop and reset its
+ * layer coordinates.
+ *
+ * With the default [onDraw] the content is recorded once per frame and that recording is both
+ * drawn to the screen and used as the capture. A custom [onDraw] draws the content to the screen
+ * and records it a second time for the capture, which doubles the draw work of the whole subtree.
  *
  * @param graphicsLayer The graphics layer to record content into.
+ * @param backgroundColor An opaque fill painted behind the captured content in the capture only;
+ *   the screen keeps showing what lies behind the container. A page capture needs one, so the blur
+ *   never samples transparent pixels. Prefer it to painting the fill in [onDraw], which would
+ *   record the content twice.
  * @param onDraw Custom draw logic for the layer content.
  */
 @Composable
 fun rememberLayerBackdrop(
     graphicsLayer: GraphicsLayer = rememberGraphicsLayer(),
+    backgroundColor: Color = Color.Unspecified,
     onDraw: ContentDrawScope.() -> Unit = DefaultOnDraw,
 ): LayerBackdrop {
     val currentOnDraw by rememberUpdatedState(onDraw)
+    val currentBackgroundColor by rememberUpdatedState(backgroundColor)
     return remember(graphicsLayer) {
-        LayerBackdrop(graphicsLayer) { currentOnDraw() }
+        LayerBackdrop(
+            graphicsLayer = graphicsLayer,
+            onDraw = { currentOnDraw() },
+            backgroundColor = { currentBackgroundColor },
+            recordsContentOnce = { currentOnDraw === DefaultOnDraw },
+        )
     }
 }
 
@@ -58,6 +75,8 @@ fun rememberLayerBackdrop(
 class LayerBackdrop internal constructor(
     val graphicsLayer: GraphicsLayer,
     internal val onDraw: ContentDrawScope.() -> Unit,
+    internal val backgroundColor: () -> Color = { Color.Unspecified },
+    internal val recordsContentOnce: () -> Boolean = { false },
 ) : Backdrop {
 
     override val isCoordinatesDependent: Boolean = true

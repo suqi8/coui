@@ -180,7 +180,7 @@ Icons in rows go in `startAction` (`Modifier.size(24.dp)`, tinted `colorScheme.p
 
 ColorOS 17 blurs what is behind bars, dialogs, sheets, menus and buttons. In COUI you:
 
-1. Record the page into a backdrop (`rememberLayerBackdrop { drawRect(background); drawContent() }` + `Modifier.layerBackdrop(backdrop)` on the content container).
+1. Record the page into a backdrop (`rememberLayerBackdrop(backgroundColor = background)` + `Modifier.layerBackdrop(backdrop)` on the content container; not a custom `onDraw`, which records the page twice).
 2. Hand it to whoever sits **outside** that recording: the top bar `glow` (`TopAppBarGlow`, with a transparent bar `color`), dialogs and sheets (`LocalPanelMaterialBlur`), popups (`LocalPopupMaterialBlur`), buttons / floating bars / FAB / toolbars (`LocalMaterialBackdrop`).
 3. Never let an element sample a backdrop that records itself (self-sampling): buttons inside page content cannot use the page backdrop.
 4. Gate on `isRuntimeShaderSupported()` and the user's setting; return `null` providers otherwise so components keep COUI's opaque fallback.

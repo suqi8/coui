@@ -4,7 +4,11 @@ package io.github.suqi8.coui.kmp.blur
 
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.isUnspecified
 import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
@@ -12,6 +16,7 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.TraversableNode
 import androidx.compose.ui.node.TraversableNode.Companion.TraverseDescendantsAction
 import androidx.compose.ui.node.invalidateDraw
+import androidx.compose.ui.node.requireGraphicsContext
 import androidx.compose.ui.node.traverseDescendants
 import androidx.compose.ui.platform.InspectorInfo
 import io.github.suqi8.coui.kmp.blur.internal.activeBackdropRecordings
@@ -90,16 +95,51 @@ internal class LayerBackdropNode(
         sideEffect { invalidateBackdropDescendants() }
     }
 
+    // The content recorded on its own, for a capture that also paints a background behind it.
+    private var contentLayer: GraphicsLayer? = null
+
     override fun ContentDrawScope.draw() {
-        drawContent()
+        val onceOnly = backdrop.recordsContentOnce()
+        if (!onceOnly) drawContent()
         // Consumers drawn during the recording see that their backdrop is the one being recorded.
         val recordings = activeBackdropRecordings
         recordings.add(graphicsLayer)
         try {
-            recordLayer(graphicsLayer) { backdrop.onDraw(this@draw) }
+            if (onceOnly) {
+                drawRecordedOnce()
+            } else {
+                recordLayer(graphicsLayer) {
+                    drawBackground()
+                    backdrop.onDraw(this@draw)
+                }
+            }
         } finally {
             recordings.removeAt(recordings.lastIndex)
         }
+    }
+
+    /** Records the content a single time and draws that recording to the screen and the capture. */
+    private fun ContentDrawScope.drawRecordedOnce() {
+        if (backdrop.backgroundColor().isUnspecified) {
+            // The capture is the content itself.
+            recordLayer(graphicsLayer) { this@drawRecordedOnce.drawContent() }
+            drawLayer(graphicsLayer)
+        } else {
+            // The background belongs to the capture only, so the content gets a layer of its own
+            // that the screen and the capture both draw.
+            val content = contentLayer ?: requireGraphicsContext().createGraphicsLayer().also { contentLayer = it }
+            recordLayer(content) { this@drawRecordedOnce.drawContent() }
+            drawLayer(content)
+            recordLayer(graphicsLayer) {
+                drawBackground()
+                drawLayer(content)
+            }
+        }
+    }
+
+    private fun DrawScope.drawBackground() {
+        val color = backdrop.backgroundColor()
+        if (color.isSpecified) drawRect(color)
     }
 
     private fun invalidateBackdropDescendants() {
@@ -121,6 +161,8 @@ internal class LayerBackdropNode(
         // The consumers below are no longer captured by this layer.
         invalidateBackdropDescendants()
         backdrop.layerCoordinates = null
+        contentLayer?.let { requireGraphicsContext().releaseGraphicsLayer(it) }
+        contentLayer = null
     }
 
     companion object {

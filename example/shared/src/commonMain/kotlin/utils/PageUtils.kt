@@ -17,8 +17,5 @@ import io.github.suqi8.coui.kmp.theme.COUITheme
 fun rememberBlurBackdrop(): LayerBackdrop? {
     if (!LocalAppSettings.current.enableMaterialBlur || !isRuntimeShaderSupported()) return null
     val surfaceColor = COUITheme.colorScheme.backgroundWithCard
-    return rememberLayerBackdrop {
-        drawRect(surfaceColor)
-        drawContent()
-    }
+    return rememberLayerBackdrop(backgroundColor = surfaceColor)
 }

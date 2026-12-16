@@ -100,15 +100,15 @@ Box(
 ::: tip 背景色
 `layerBackdrop` 仅捕获其所在 composable 绘制的内容，**不包含**父级 composable 的背景（例如 Scaffold 的 Surface）。如果捕获的内容存在透明区域（如无背景的文字），模糊时颜色会扩散到透明像素中，产生明显的色块。
 
-为避免此问题，请在 `onDraw` lambda 中绘制不透明背景：
+为避免此问题，请传入不透明的 `backgroundColor`。它只画在捕获层里、位于内容后面；内容每帧仍只录制一次，屏幕显示和捕获层共用：
 
 ```kotlin
-val backgroundColor = MaterialTheme.colorScheme.backgroundWithCard
-val backdrop = rememberLayerBackdrop {
-    drawRect(backgroundColor) // 确保捕获到不透明背景
-    drawContent()
-}
+val backdrop = rememberLayerBackdrop(
+    backgroundColor = COUITheme.colorScheme.backgroundWithCard, // 确保捕获到不透明背景
+)
 ```
+
+不要改用自定义 `onDraw` 来画背景：只要传了自定义 `onDraw`，整段内容每帧都会再录制一遍。
 
 :::
 

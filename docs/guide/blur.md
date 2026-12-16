@@ -105,15 +105,15 @@ Box(
 ::: tip Background Color
 `layerBackdrop` only captures the content drawn by the composable it is applied to — it does **not** include backgrounds from parent composables (e.g., Scaffold's Surface). If the captured content has transparent areas (such as text without a background), the blur will spread colors into transparency, producing visible color artifacts.
 
-To avoid this, draw an opaque background in the `onDraw` lambda:
+To avoid this, pass an opaque `backgroundColor`. It is painted behind the content in the capture only, and the content is still recorded once per frame, for the screen and the capture together:
 
 ```kotlin
-val backgroundColor = MaterialTheme.colorScheme.backgroundWithCard
-val backdrop = rememberLayerBackdrop {
-    drawRect(backgroundColor) // Ensures an opaque background is captured
-    drawContent()
-}
+val backdrop = rememberLayerBackdrop(
+    backgroundColor = COUITheme.colorScheme.backgroundWithCard, // Ensures an opaque background is captured
+)
 ```
+
+Avoid drawing the background in a custom `onDraw` instead: any custom `onDraw` records the whole content a second time every frame.
 
 :::
 
