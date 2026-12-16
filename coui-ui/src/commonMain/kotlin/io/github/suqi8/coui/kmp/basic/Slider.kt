@@ -202,6 +202,9 @@ fun Slider(
     var isHoveringThumb by remember { mutableStateOf(false) }
     var layoutWidth by remember { mutableIntStateOf(0) }
     var containerHeight by remember { mutableIntStateOf(0) }
+    // The sizes are set once the slider is laid out; they are read in the pointer handlers and while
+    // drawing, never here, so the first layout does not recompose the slider.
+    val containerHeightProvider = remember { { containerHeight } }
     // The geometry (cap inset, thumb hit radius) follows the rest track height; the layout
     // itself is TrackEnlargeScale times taller, like COUISeekBarCore.onMeasure.
     val trackHeight by rememberUpdatedState(with(LocalDensity.current) { height.roundToPx() })
@@ -320,7 +323,6 @@ fun Slider(
         }
     }
 
-    val currentLayoutWidth = layoutWidth
     val currentTrackHeight = trackHeight
 
     Box(
@@ -353,7 +355,7 @@ fun Slider(
                                     }
 
                                     val capInset = currentTrackHeight * TrackCapInsetRatio
-                                    val availableWidth = (currentLayoutWidth - 2f * capInset).coerceAtLeast(0f)
+                                    val availableWidth = (layoutWidth - 2f * capInset).coerceAtLeast(0f)
                                     val hitRadius = capInset
 
                                     val position = change.position
@@ -522,7 +524,7 @@ fun Slider(
                 glass = material,
                 spotLightShader = spotLightShader,
                 isDark = isDark,
-                containerHeight = containerHeight,
+                containerHeight = containerHeightProvider,
             ),
         )
     }
@@ -984,7 +986,6 @@ fun RangeSlider(
         }
     }
 
-    val currentLayoutWidth = layoutWidth
     val currentTrackHeight = trackHeight
 
     Box(
@@ -1012,7 +1013,7 @@ fun RangeSlider(
                                     }
 
                                     val capInset = currentTrackHeight * TrackCapInsetRatio
-                                    val availableWidth = (currentLayoutWidth - 2f * capInset).coerceAtLeast(0f)
+                                    val availableWidth = (layoutWidth - 2f * capInset).coerceAtLeast(0f)
                                     val hitRadius = capInset
 
                                     val position = change.position
@@ -1233,7 +1234,7 @@ fun RangeSlider(
  * @param glass Whether the pressed thumb turns to glass (`TexturedThumbRenderer`).
  * @param spotLightShader The `TYPE_OPAQUE_MEDIUM_1` touch spotlight shader, or null when it is not drawn.
  * @param isDark Whether the theme is dark, selecting the spotlight preset.
- * @param containerHeight The height of the box the pointer positions are measured in, in pixels.
+ * @param containerHeight Reads the height of the box the pointer positions are measured in, in pixels.
  */
 @Stable
 private data class SliderTrackEffects(
@@ -1241,7 +1242,7 @@ private data class SliderTrackEffects(
     val glass: Boolean,
     val spotLightShader: RuntimeShader?,
     val isDark: Boolean,
-    val containerHeight: Int,
+    val containerHeight: () -> Int,
 )
 
 /**
@@ -1391,7 +1392,7 @@ private fun SliderTrack(
         val glow = effects.motion.spotLight.progress.value
         if (spotLightShader != null && glow > 0f) {
             val light = effects.motion.spotLight.position.value
-            val pointerOffsetY = (effects.containerHeight - barHeight) / 2f
+            val pointerOffsetY = (effects.containerHeight() - barHeight) / 2f
             SpotLightShader.setUniforms(
                 shader = spotLightShader,
                 lightX = light.x,
