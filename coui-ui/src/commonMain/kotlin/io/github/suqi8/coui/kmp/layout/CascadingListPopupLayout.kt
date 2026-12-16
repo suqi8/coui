@@ -17,6 +17,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
@@ -306,6 +307,19 @@ internal fun computeSubmenuGeometry(
     )
 }
 
+/** Where an item sits in the entries: the entry index and the item index within it. */
+private data class CascadingItemPosition(val entryIndex: Int, val itemIndex: Int)
+
+private fun List<DropdownEntry>.positionOf(item: DropdownItem): CascadingItemPosition? {
+    forEachIndexed { entryIndex, entry ->
+        val itemIndex = entry.items.indexOfFirst { it === item }
+        if (itemIndex >= 0) return CascadingItemPosition(entryIndex, itemIndex)
+    }
+    return null
+}
+
+private fun List<DropdownEntry>.itemAt(position: CascadingItemPosition): DropdownItem? = getOrNull(position.entryIndex)?.items?.getOrNull(position.itemIndex)
+
 /**
  * Internal shared layout for cascading list popups, after COUI 17 `COUIPopupListWindow` with a sub
  * menu (`COUIPopupMenuRootView` + `SmallScreenAnimationController` /
@@ -349,9 +363,19 @@ internal fun CascadingListPopupLayout(
     val backEnterProgress = remember { Animatable(0f) }
     val backExpandProgress = remember { Animatable(0f) }
 
-    var expandedItem by remember { mutableStateOf<DropdownItem?>(null) }
-    // Outlives [expandedItem] until the collapse spring settles so the sub menu stays composed.
-    var displayedItem by remember { mutableStateOf<DropdownItem?>(null) }
+    // Tracked by position, not by reference: callers rebuild the entries to refresh item values
+    // (a new selection), and the open sub menu must follow the rebuilt item instead of closing or
+    // keeping the stale one. The entry and item structure is assumed stable while the menu shows.
+    var expandedPosition by remember { mutableStateOf<CascadingItemPosition?>(null) }
+    // Outlives [expandedPosition] until the collapse spring settles so the sub menu stays composed.
+    var displayedPosition by remember { mutableStateOf<CascadingItemPosition?>(null) }
+    val expandedItem = expandedPosition?.let(entries::itemAt)?.takeIf { !it.children.isNullOrEmpty() }
+    val displayedItem = displayedPosition?.let(entries::itemAt)?.takeIf { !it.children.isNullOrEmpty() }
+    SideEffect {
+        // The item under a remembered position went away or lost its sub menu.
+        if (expandedPosition != null && expandedItem == null) expandedPosition = null
+        if (displayedPosition != null && displayedItem == null) displayedPosition = null
+    }
     val subProgress = remember { Animatable(0f) }
 
     val currentOnDismiss by rememberUpdatedState(onDismissRequest)
@@ -366,11 +390,11 @@ internal fun CascadingListPopupLayout(
             internalVisible.value = true
             backEnterProgress.snapTo(0f)
             backExpandProgress.snapTo(0f)
-            if (displayedItem != null) {
+            if (displayedPosition != null) {
                 // startMainMenuEnter with a sub menu still up (reopened mid-dismiss): force-hide it.
                 subProgress.snapTo(0f)
-                expandedItem = null
-                displayedItem = null
+                expandedPosition = null
+                displayedPosition = null
             }
             if (enableWindowDim) launch { dimProgress.animateTo(1f, ListPopupDefaults.DimEnterAnimationSpec) }
             snapshotFlow { mainSize to hostMeasured }.first { (size, ready) -> size != IntSize.Zero && ready }
@@ -394,8 +418,8 @@ internal fun CascadingListPopupLayout(
             backEnterProgress.snapTo(0f)
             backExpandProgress.snapTo(0f)
             subProgress.snapTo(0f)
-            expandedItem = null
-            displayedItem = null
+            expandedPosition = null
+            displayedPosition = null
             internalVisible.value = false
             currentOnDismissFinished?.invoke()
         }
@@ -404,21 +428,21 @@ internal fun CascadingListPopupLayout(
     // Carries a long press that opened the sub menu on into it (forwardTouchToSubMenuIfNeeded).
     val gestureRelay = remember { PopupGestureRelay() }
 
-    LaunchedEffect(expandedItem) {
-        val item = expandedItem
+    LaunchedEffect(expandedPosition) {
+        val item = expandedPosition
         if (item != null) {
-            if (displayedItem != null && displayedItem !== item) {
+            if (displayedPosition != null && displayedPosition != item) {
                 // dispatchMainMenuMixedItemClick: another sub menu is up, hide it without animation.
                 subProgress.snapTo(0f)
             }
-            displayedItem = item
+            displayedPosition = item
             backExpandProgress.snapTo(0f)
             gestureRelay.subEntered = false
             gestureRelay.subInteractive = true
             subProgress.animateTo(1f, SubMenuSpring)
             // onSubMenuEntered: from now on the main menu's finger may steer the sub menu.
             gestureRelay.subEntered = true
-        } else if (displayedItem != null) {
+        } else if (displayedPosition != null) {
             // onSubMenuStartToExit: the sub menu stops taking touches, its press mask fades
             // (clearSharedMask(true)) and a relayed finger is let go.
             gestureRelay.subEntered = false
@@ -426,7 +450,7 @@ internal fun CascadingListPopupLayout(
             gestureRelay.subHost?.let { host -> host.scope?.let(host::cancel) }
             gestureRelay.subPanel?.cancel()
             subProgress.animateTo(0f, SubMenuSpring)
-            displayedItem = null
+            displayedPosition = null
             gestureRelay.subInteractive = true
             backExpandProgress.snapTo(0f)
         }
@@ -468,7 +492,7 @@ internal fun CascadingListPopupLayout(
     val anchorRows = remember { mutableStateMapOf<DropdownItem, IntRect>() }
     val geometryHolder = remember { CascadeGeometryHolder() }
 
-    val requestCollapse: () -> Unit = remember { { expandedItem = null } }
+    val requestCollapse: () -> Unit = remember { { expandedPosition = null } }
 
     popupHost(internalVisible.value) {
         val backState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
@@ -477,7 +501,7 @@ internal fun CascadingListPopupLayout(
             isBackEnabled = show,
             onBackCancelled = {
                 coroutineScope.launch {
-                    if (expandedItem != null) {
+                    if (expandedPosition != null) {
                         backExpandProgress.animateTo(0f, SubMenuSpring)
                     } else {
                         backEnterProgress.animateTo(0f, ListPopupDefaults.ResetAnimationSpec)
@@ -486,7 +510,7 @@ internal fun CascadingListPopupLayout(
             },
             // Mirror outside-tap: depth > 0 collapses the sub menu, depth 0 dismisses the popup.
             onBackCompleted = {
-                if (expandedItem != null) expandedItem = null else currentOnDismiss()
+                if (expandedPosition != null) expandedPosition = null else currentOnDismiss()
             },
         )
 
@@ -498,7 +522,7 @@ internal fun CascadingListPopupLayout(
                         transitionState.direction == NavigationEventTransitionState.TRANSITIONING_BACK
                     ) {
                         val progress = transitionState.latestEvent.progress
-                        if (expandedItem != null) backExpandProgress.snapTo(progress) else backEnterProgress.snapTo(progress)
+                        if (expandedPosition != null) backExpandProgress.snapTo(progress) else backEnterProgress.snapTo(progress)
                     }
                 }
         }
@@ -524,7 +548,7 @@ internal fun CascadingListPopupLayout(
             val subTouchMotion = remember { TouchMotionState() }
             val mainSpotLight = rememberPopupPanelLight()
             val subSpotLight = rememberPopupPanelLight()
-            val subRequested = expandedItem != null
+            val subRequested = expandedPosition != null
             LaunchedEffect(subRequested) {
                 if (subRequested) {
                     // onSubMenuStartToEnter: the main menu's light goes out and stays dark.
@@ -577,13 +601,13 @@ internal fun CascadingListPopupLayout(
                                     .mainAreaDismiss(
                                         geometryHolder = geometryHolder,
                                         touchSlop = touchSlop,
-                                        active = { expandedItem != null },
+                                        active = { expandedPosition != null },
                                         entered = { gestureRelay.subEntered },
                                         onCollapse = requestCollapse,
                                     )
                                     .pointerInput(Unit) {
                                         detectTapGestures(onTap = {
-                                            if (expandedItem != null) expandedItem = null else currentOnDismiss()
+                                            if (expandedPosition != null) expandedPosition = null else currentOnDismiss()
                                         })
                                     }
                             } else {
@@ -636,10 +660,10 @@ internal fun CascadingListPopupLayout(
                                 // once a sub menu opens, until it has gone (resetMainMenuPivotToEnter).
                                 .popupTouchMotion(
                                     state = mainTouchMotion,
-                                    enabled = displayedItem == null,
+                                    enabled = displayedPosition == null,
                                     transformOrigin = {
                                         val geometry = geometryHolder.submenu
-                                        if (displayedItem != null && geometry != null) {
+                                        if (displayedPosition != null && geometry != null) {
                                             geometry.mainPivot
                                         } else {
                                             geometryHolder.enterPivot
@@ -654,7 +678,7 @@ internal fun CascadingListPopupLayout(
                                 .popupMaterialEffect(
                                     enabled = surface.materialEffect,
                                     spotLight = mainSpotLight,
-                                    spotLightSuppressed = { expandedItem != null || displayedItem != null },
+                                    spotLightSuppressed = { expandedPosition != null || displayedPosition != null },
                                 )
                                 .consumePopupTouches()
                                 .onGloballyPositioned { geometryHolder.mainCoordinates = it },
@@ -675,7 +699,7 @@ internal fun CascadingListPopupLayout(
                                     onExpand = { item ->
                                         // mTransferredPressProgress: the press the compact header inherits.
                                         gestureRelay.transferredPress = gestureRelay.mainHost?.mask?.press ?: 0f
-                                        expandedItem = item
+                                        expandedPosition = entries.positionOf(item)
                                     },
                                     onLeafSelected = { item ->
                                         item.onClick?.invoke()
@@ -683,7 +707,7 @@ internal fun CascadingListPopupLayout(
                                     },
                                     onAnchorRow = { item, coordinates ->
                                         val main = geometryHolder.mainCoordinates
-                                        if (main != null && main.isAttached && coordinates.isAttached && displayedItem == null) {
+                                        if (main != null && main.isAttached && coordinates.isAttached && displayedPosition == null) {
                                             val offset = main.localPositionOf(coordinates, Offset.Zero)
                                             anchorRows[item] = IntRect(
                                                 left = offset.x.toInt(),
@@ -695,7 +719,7 @@ internal fun CascadingListPopupLayout(
                                     },
                                 )
                             }
-                            if (expandedItem != null) {
+                            if (expandedPosition != null) {
                                 // From onSubMenuStartToEnter until onSubMenuStartToExit the main
                                 // list takes no new touches (allowListViewDispatchTouchEvent(false))
                                 // and the main root is a click target that closes the sub menu;
@@ -729,7 +753,7 @@ internal fun CascadingListPopupLayout(
                                                 // starts from the anchor row's unscaled place;
                                                 // closing re-reads it every frame where the
                                                 // shrunken main menu draws it.
-                                                val start = if (expandedItem == null) {
+                                                val start = if (expandedPosition == null) {
                                                     geometry.collapseStartTranslationY(p)
                                                 } else {
                                                     geometry.subStartTranslationY
@@ -756,7 +780,7 @@ internal fun CascadingListPopupLayout(
                                         // default centre pivot.
                                         .popupTouchMotion(
                                             state = subTouchMotion,
-                                            enabled = expandedItem != null,
+                                            enabled = expandedPosition != null,
                                             transformOrigin = {
                                                 val geometry = geometryHolder.submenu
                                                 if (geometry == null || geometry.compact) {
@@ -770,7 +794,7 @@ internal fun CascadingListPopupLayout(
                                         .popupPanelLightInput(
                                             spotLight = subSpotLight,
                                             enabled = surface.materialEffect,
-                                            suppressed = { expandedItem == null },
+                                            suppressed = { expandedPosition == null },
                                         )
                                         .consumePopupTouches(),
                                 ) {
@@ -843,7 +867,7 @@ internal fun CascadingListPopupLayout(
                                             CascadingSubList(
                                                 parent = shown,
                                                 showHeader = compact,
-                                                headerActive = expandedItem != null,
+                                                headerActive = expandedPosition != null,
                                                 dropdownColors = dropdownColors,
                                                 onHeaderClick = requestCollapse,
                                                 onLeafSelected = { item ->
