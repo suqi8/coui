@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -92,7 +93,15 @@ fun Scaffold(
     contentWindowInsets: WindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout),
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    val safeInsets = remember(contentWindowInsets) { MutableWindowInsets(contentWindowInsets) }
+    val consumedInsets = remember { MutableWindowInsets() }
+    val safeInsets = remember(contentWindowInsets) {
+        contentWindowInsets.exclude(consumedInsets)
+    }
+    // Keep the callback stable across inset changes: movable content updates modifiers before
+    // reattachment, but Compose's insets observer traverses descendants when its callback changes.
+    val onConsumedInsetsChanged = remember {
+        { insets: WindowInsets -> consumedInsets.insets = insets }
+    }
     val popupStates = remember { mutableStateListOf<COUIPopupUtils.PopupState>() }
     val dialogStates = remember { mutableStateListOf<COUIPopupUtils.DialogState>() }
     val parentRootDialogStates = LocalRootDialogStates.current
@@ -107,10 +116,7 @@ fun Scaffold(
     val outerPageColor = LocalMaterialPageColor.current
     val materialPageColor = if (containerColor.alpha >= 1f) containerColor else outerPageColor
     Surface(
-        modifier = modifier.onConsumedWindowInsetsChanged { consumedWindowInsets ->
-            // Exclude currently consumed window insets from user provided contentWindowInsets
-            safeInsets.insets = contentWindowInsets.exclude(consumedWindowInsets)
-        },
+        modifier = modifier.onConsumedWindowInsetsChanged(onConsumedInsetsChanged),
         color = containerColor,
     ) {
         CompositionLocalProvider(
@@ -275,6 +281,45 @@ private fun ScaffoldLayout(
             }
         }
 
+        // Measure FloatingToolbar
+        val floatingToolbarPlaceable =
+            subcompose(ScaffoldLayoutContent.FloatingToolbar, floatingToolbarContent)
+                .first()
+                .measure(looseConstraints.offset(-leftInset - rightInset, -bottomInset))
+
+        val isFloatingToolbarEmpty = floatingToolbarPlaceable.width == 0 && floatingToolbarPlaceable.height == 0
+
+        // Where the floating toolbar goes. A bottom-docked toolbar keeps the snackbar above it so
+        // the floating navigation bar never covers it (FAB and bottom bar are counted below).
+        val floatingToolbarOffset = if (!isFloatingToolbarEmpty) {
+            val alignment = floatingToolbarPosition.toAlignment()
+            val availableWidth = layoutWidth - leftInset - rightInset
+            val availableHeight = layoutHeight - topBarPlaceable.height - topInset - bottomInset
+            val position = alignment.align(
+                IntSize(floatingToolbarPlaceable.width, floatingToolbarPlaceable.height),
+                IntSize(availableWidth, availableHeight),
+                layoutDirection,
+            )
+            IntOffset(
+                x = leftInset + position.x,
+                y = topBarPlaceable.height + topInset + position.y - FloatingToolbarSpacing.roundToPx(),
+            )
+        } else {
+            null
+        }
+        val toolbarOffsetFromBottom = if (
+            floatingToolbarOffset != null &&
+            (
+                floatingToolbarPosition == ToolbarPosition.BottomStart ||
+                    floatingToolbarPosition == ToolbarPosition.BottomCenter ||
+                    floatingToolbarPosition == ToolbarPosition.BottomEnd
+                )
+        ) {
+            (layoutHeight - floatingToolbarOffset.y + FloatingToolbarSpacing.roundToPx()).coerceAtLeast(0)
+        } else {
+            0
+        }
+
         val snackbarHeight = snackbarPlaceable.height
         val snackbarOffsetFromBottom =
             if (snackbarHeight != 0) {
@@ -283,18 +328,10 @@ private fun ScaffoldLayout(
                         fabOffsetFromBottom
                             ?: bottomBarPlaceable.height.takeIf { !isBottomBarEmpty }
                             ?: contentWindowInsets.getBottom(this@SubcomposeLayout)
-                        )
+                        ).coerceAtLeast(toolbarOffsetFromBottom)
             } else {
                 0
             }
-
-        // Measure FloatingToolbar
-        val floatingToolbarPlaceable =
-            subcompose(ScaffoldLayoutContent.FloatingToolbar, floatingToolbarContent)
-                .first()
-                .measure(looseConstraints.offset(-leftInset - rightInset, -bottomInset))
-
-        val isFloatingToolbarEmpty = floatingToolbarPlaceable.width == 0 && floatingToolbarPlaceable.height == 0
 
         // Update the backing state for the content padding before subcomposing the body
         val insets = contentWindowInsets.asPaddingValues(this)
@@ -339,25 +376,8 @@ private fun ScaffoldLayout(
             // Place BottomBar
             bottomBarPlaceable.place(0, layoutHeight - bottomBarPlaceable.height)
             // Place FloatingToolbar
-            if (!isFloatingToolbarEmpty) {
-                val floatingToolbarWidth = floatingToolbarPlaceable.width
-                val floatingToolbarHeight = floatingToolbarPlaceable.height
-
-                val alignment = floatingToolbarPosition.toAlignment()
-
-                val availableWidth = layoutWidth - leftInset - rightInset
-                val availableHeight = layoutHeight - topBarPlaceable.height - topInset - bottomInset
-
-                val position = alignment.align(
-                    IntSize(floatingToolbarWidth, floatingToolbarHeight),
-                    IntSize(availableWidth, availableHeight),
-                    layoutDirection,
-                )
-
-                val x = leftInset + position.x
-                val y = topBarPlaceable.height + topInset + position.y - FloatingToolbarSpacing.roundToPx()
-
-                floatingToolbarPlaceable.place(x, y)
+            floatingToolbarOffset?.let { offset ->
+                floatingToolbarPlaceable.place(offset.x, offset.y)
             }
             // Place FAB
             fabPlacement?.let { placement ->
