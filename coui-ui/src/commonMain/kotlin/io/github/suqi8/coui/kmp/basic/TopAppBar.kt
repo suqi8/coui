@@ -520,6 +520,23 @@ class TopAppBarState(
     internal var followOffset by mutableFloatStateOf(Float.NaN)
 
     /**
+     * The distance, in pixels, the app bar's surface should treat itself as having scrolled — the
+     * value that drives the condensed-light glow's alpha: the drawn collapse offset while it is
+     * non-zero, the distance the content has scrolled beneath the bar otherwise (COUI 17
+     * `AppBarBlurOverlayBehavior.resolveScrollDistancePx`).
+     *
+     * It changes on every scroll frame: read it where it is drawn, e.g.
+     * `TopAppBarGlow(scrollOffsetPx = { scrollBehavior.state.glowScrollOffsetPx })`, so scrolling
+     * does not recompose the bar.
+     */
+    val glowScrollOffsetPx: Float
+        get() {
+            // The drawn offset, so the glow fades in with the bar the content is seen beneath.
+            val heightOffset = displayedHeightOffset
+            return if (heightOffset != 0f) -heightOffset else -contentOffset
+        }
+
+    /**
      * The total offset of the content scrolled under the top app bar.
      *
      * The content offset is used to compute the [overlappedFraction], which can later be read by an
@@ -599,13 +616,12 @@ class TopAppBarState(
  * collapse offset while it is non-zero, and the distance the content has scrolled beneath it
  * otherwise. A pinned bar (see [SmallTopAppBar]) never collapses, so it always reports the content
  * distance; otherwise the glow could never appear on a pinned bar.
+ *
+ * Reading it in composition recomposes the caller on every scroll frame. Pass
+ * [TopAppBarState.glowScrollOffsetPx] in a lambda instead, so it is read where it is drawn.
  */
 @Composable
-fun ScrollBehavior.glowScrollOffsetPx(): Float {
-    // The drawn offset, so the glow fades in with the bar the content is seen beneath.
-    val heightOffset = state.displayedHeightOffset
-    return if (heightOffset != 0f) -heightOffset else -state.contentOffset
-}
+fun ScrollBehavior.glowScrollOffsetPx(): Float = state.glowScrollOffsetPx
 
 /** Contains default values used by [TopAppBar] and [SmallTopAppBar]. */
 object TopAppBarDefaults {

@@ -7,7 +7,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
@@ -50,9 +53,10 @@ import androidx.compose.ui.unit.dp
  *
  * @param backdrop The [Backdrop] providing the scrolled content to blur (e.g. `rememberLayerBackdrop`
  *   on the page content).
- * @param scrollOffsetPx The top-app-bar scroll offset in pixels (a positive value that grows as the
- *   bar collapses, e.g. `abs(scrollBehavior.state.heightOffset)`). The glow alpha follows COUI 17:
- *   `min(1, scrollOffsetPx / 30dp)`, so the frosting is fully revealed after only a 30dp scroll.
+ * @param scrollOffsetPx Reads the top-app-bar scroll offset in pixels (a positive value that grows
+ *   as the bar collapses, e.g. `{ scrollBehavior.state.glowScrollOffsetPx }`). The glow alpha
+ *   follows COUI 17: `min(1, scrollOffsetPx / 30dp)`, so the frosting is fully revealed after only a
+ *   30dp scroll. It is read while drawing, so scrolling does not recompose the glow.
  * @param isDark Whether the dark scheme is active, to pick the dark alpha stops.
  * @param baseColor The opaque page color behind the bar, usually `couiColorBackgroundWithCard`:
  *   the base of the light gradient sheet and the opaque bar of the no-blur fallback.
@@ -71,7 +75,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun BoxScope.TopAppBarGlow(
     backdrop: Backdrop,
-    scrollOffsetPx: Float,
+    scrollOffsetPx: () -> Float,
     isDark: Boolean,
     baseColor: Color,
     modifier: Modifier = Modifier,
@@ -99,6 +103,38 @@ fun BoxScope.TopAppBarGlow(
 }
 
 /**
+ * The COUI 17 condensed-light glow with a fixed scroll offset; see the overload that reads the
+ * offset while drawing. Passing a scroll offset read in composition recomposes the glow on every
+ * scroll frame, so prefer that overload for an offset that follows a scroll.
+ */
+@Composable
+fun BoxScope.TopAppBarGlow(
+    backdrop: Backdrop,
+    scrollOffsetPx: Float,
+    isDark: Boolean,
+    baseColor: Color,
+    modifier: Modifier = Modifier,
+    darkGradientColor: Color = TopAppBarGlowDefaults.DarkGradientColor,
+    blurRadiusPx: Float = TopAppBarGlowDefaults.BlurRadiusPx,
+    shape: Shape = RectangleShape,
+    enabled: Boolean = false,
+    content: @Composable () -> Unit = {},
+) {
+    TopAppBarGlow(
+        backdrop = backdrop,
+        scrollOffsetPx = { scrollOffsetPx },
+        isDark = isDark,
+        baseColor = baseColor,
+        modifier = modifier,
+        darkGradientColor = darkGradientColor,
+        blurRadiusPx = blurRadiusPx,
+        shape = shape,
+        enabled = enabled,
+        content = content,
+    )
+}
+
+/**
  * The blurred, gradient-tinted overlay of [TopAppBarGlow]: the gradient sheet is always drawn (COUI
  * sets it as the bar background, `applyBlurAndGradientBackground`), the blur fades in with the
  * scroll.
@@ -106,7 +142,7 @@ fun BoxScope.TopAppBarGlow(
 @Composable
 private fun glowOverlayModifier(
     backdrop: Backdrop,
-    scrollOffsetPx: Float,
+    scrollOffsetPx: () -> Float,
     isDark: Boolean,
     baseColor: Color,
     blurRadiusPx: Float,
@@ -114,7 +150,9 @@ private fun glowOverlayModifier(
 ): Modifier {
     // COUI 17 AppBarBlurOverlayBehavior.computeOverlayAlpha: alpha = min(1, scrollPx / 30dp).
     val thresholdPx = with(LocalDensity.current) { TopAppBarGlowDefaults.AlphaScrollThreshold.toPx() }
-    val alpha = (scrollOffsetPx / thresholdPx).coerceIn(0f, 1f)
+    // Only whether the blur shows at all changes the modifier chain; the fade is read in the layer.
+    val currentScrollOffsetPx by rememberUpdatedState(scrollOffsetPx)
+    val blurVisible by remember { derivedStateOf { currentScrollOffsetPx() > 0f } }
 
     // GradientBackgroundDrawable draws LinearGradient(0, height, 0, 0): its position 0 is the bottom
     // edge, so the stops are mirrored onto Compose's top-to-bottom axis. The sheet is densest at the
@@ -147,7 +185,13 @@ private fun glowOverlayModifier(
     )
 
     // AppBarBlurOverlayBehavior fades the blur in with the scroll; the gradient sheet stays.
-    val fadingBlur = if (alpha > 0f) Modifier.graphicsLayer { this.alpha = alpha }.then(blurModifier) else Modifier
+    val fadingBlur = if (blurVisible) {
+        Modifier
+            .graphicsLayer { alpha = (currentScrollOffsetPx() / thresholdPx).coerceIn(0f, 1f) }
+            .then(blurModifier)
+    } else {
+        Modifier
+    }
     // The gradient is drawn outside the fading layer, over the blurred backdrop.
     return Modifier
         .drawWithContent {
