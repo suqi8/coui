@@ -18,7 +18,8 @@ Compose Multiplatform UI component library. Targets Android, iOS, Desktop (JVM),
 | Build (full)        | `./gradlew assemble`                                    |
 | Build (quick check) | `./gradlew compileKotlinDesktop`                        |
 | Test                | `./gradlew check`                                       |
-| Check formatting    | `./gradlew spotlessCheck`                               |
+| Check formatting    | `./gradlew spotlessCheck` (locally: files changed since the upstream branch) |
+| Check all files     | `./gradlew spotlessCheck -Pspotless.full` (CI always checks all) |
 | **Fix formatting**  | `./gradlew spotlessApply`                               |
 | Run Android demo    | `./gradlew :example:android:installDebug`               |
 | Run Desktop demo    | `./gradlew :example:desktop:hotRunDesktop --auto`       |
