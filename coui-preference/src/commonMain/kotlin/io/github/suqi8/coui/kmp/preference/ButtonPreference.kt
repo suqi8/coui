@@ -21,6 +21,7 @@ import io.github.suqi8.coui.kmp.basic.CardListPosition
 import io.github.suqi8.coui.kmp.basic.LocalCardListPosition
 import io.github.suqi8.coui.kmp.basic.Text
 import io.github.suqi8.coui.kmp.preference.internal.EndActionsSlot
+import io.github.suqi8.coui.kmp.preference.internal.NoEndActions
 import io.github.suqi8.coui.kmp.theme.COUITheme
 
 /**
@@ -62,7 +63,7 @@ fun ButtonPreference(
     summary: String? = null,
     summaryColor: BasicComponentColors = BasicComponentDefaults.summaryColor(),
     startAction: @Composable (() -> Unit)? = null,
-    endActions: @Composable RowScope.() -> Unit = {},
+    endActions: @Composable RowScope.() -> Unit = NoEndActions,
     bottomAction: (@Composable () -> Unit)? = null,
     buttonColors: ButtonColors = ButtonPreferenceDefaults.buttonColors(),
     buttonMinWidth: Dp = ButtonPreferenceDefaults.ButtonMinWidth,
@@ -85,7 +86,7 @@ fun ButtonPreference(
         summaryColor = summaryColor,
         startAction = startAction,
         endActions = {
-            EndActionsSlot(endSpacing = 8.dp) { endActions() }
+            if (endActions !== NoEndActions) EndActionsSlot(endSpacing = 8.dp) { endActions() }
             ButtonPreferenceEndAction(
                 buttonText = buttonText,
                 onButtonClick = onButtonClick,

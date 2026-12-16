@@ -14,6 +14,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
+ * The default end actions of a preference row: nothing. A preference composes no
+ * [EndActionsSlot] at all for it, so an unused slot costs nothing.
+ */
+internal val NoEndActions: @Composable RowScope.() -> Unit = {}
+
+/**
  * The caller's end actions of a preference row, placed before the preference's own widget. The
  * [endSpacing] to the widget is only kept when [content] actually draws something, so an empty slot
  * leaves the widget at BasicComponent's title gap.

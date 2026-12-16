@@ -22,6 +22,7 @@ import io.github.suqi8.coui.kmp.basic.Switch
 import io.github.suqi8.coui.kmp.basic.SwitchColors
 import io.github.suqi8.coui.kmp.basic.SwitchDefaults
 import io.github.suqi8.coui.kmp.preference.internal.EndActionsSlot
+import io.github.suqi8.coui.kmp.preference.internal.NoEndActions
 import io.github.suqi8.coui.kmp.preference.internal.forwardPressTo
 import io.github.suqi8.coui.kmp.utils.CouiHapticEffect
 import io.github.suqi8.coui.kmp.utils.rememberCouiHaptic
@@ -57,7 +58,7 @@ fun SwitchPreference(
     summary: String? = null,
     summaryColor: BasicComponentColors = BasicComponentDefaults.summaryColor(),
     startAction: @Composable (() -> Unit)? = null,
-    endActions: @Composable RowScope.() -> Unit = {},
+    endActions: @Composable RowScope.() -> Unit = NoEndActions,
     bottomAction: (@Composable () -> Unit)? = null,
     switchColors: SwitchColors = SwitchDefaults.switchColors(),
     insideMargin: PaddingValues = BasicComponentDefaults.InsideMargin,
@@ -80,7 +81,7 @@ fun SwitchPreference(
         startAction = startAction,
         endActions = {
             // COUI coui_preference_widget_switch: the switch keeps 16dp to the title, BasicComponent's gap.
-            EndActionsSlot(endSpacing = 8.dp) { endActions() }
+            if (endActions !== NoEndActions) EndActionsSlot(endSpacing = 8.dp) { endActions() }
             SwitchPreferenceEndActions(
                 rowInteractionSource = rowInteractionSource,
                 checked = checked,

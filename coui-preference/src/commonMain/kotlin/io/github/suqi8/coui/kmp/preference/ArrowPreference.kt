@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.suqi8.coui.kmp.basic.BasicComponent
 import io.github.suqi8.coui.kmp.basic.BasicComponentColors
@@ -25,6 +26,7 @@ import io.github.suqi8.coui.kmp.basic.CardListPosition
 import io.github.suqi8.coui.kmp.basic.LocalCardListPosition
 import io.github.suqi8.coui.kmp.icon.COUIIcons
 import io.github.suqi8.coui.kmp.icon.basic.ArrowRight
+import io.github.suqi8.coui.kmp.preference.internal.NoEndActions
 import io.github.suqi8.coui.kmp.theme.COUITheme
 
 /**
@@ -59,7 +61,7 @@ fun ArrowPreference(
     summary: String? = null,
     summaryColor: BasicComponentColors = BasicComponentDefaults.summaryColor(),
     startAction: @Composable (() -> Unit)? = null,
-    endActions: @Composable RowScope.() -> Unit = {},
+    endActions: @Composable RowScope.() -> Unit = NoEndActions,
     bottomAction: (@Composable () -> Unit)? = null,
     insideMargin: PaddingValues = BasicComponentDefaults.InsideMargin,
     cardListPosition: CardListPosition = LocalCardListPosition.current,
@@ -81,17 +83,22 @@ fun ArrowPreference(
         summaryColor = summaryColor,
         startAction = startAction,
         endActions = {
-            Row(
-                modifier = Modifier
-                    .padding(end = 4.dp)
-                    .align(Alignment.CenterVertically)
-                    .weight(1f, fill = false),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                endActions()
+            val hasEndActions = endActions !== NoEndActions
+            if (hasEndActions) {
+                Row(
+                    modifier = Modifier
+                        .padding(end = 4.dp)
+                        .align(Alignment.CenterVertically)
+                        .weight(1f, fill = false),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    endActions()
+                }
             }
+            // Without end actions their 4dp gap still sits before the arrow.
             JumpArrowEndAction(
                 enabled = enabled,
+                startPadding = if (hasEndActions) 0.dp else 4.dp,
             )
         },
         bottomAction = bottomAction,
@@ -112,6 +119,7 @@ fun ArrowPreference(
 @Composable
 internal fun RowScope.JumpArrowEndAction(
     enabled: Boolean,
+    startPadding: Dp = 0.dp,
 ) {
     val actionColors = ArrowPreferenceDefaults.endActionColors()
     val tintFilter = remember(enabled, actionColors) {
@@ -119,6 +127,7 @@ internal fun RowScope.JumpArrowEndAction(
     }
     Image(
         modifier = Modifier
+            .padding(start = startPadding)
             // RTL mirroring is handled by the icon itself (autoMirror).
             .size(width = 12.dp, height = 24.dp)
             .align(Alignment.CenterVertically),

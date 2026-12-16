@@ -21,6 +21,7 @@ import io.github.suqi8.coui.kmp.basic.Switch
 import io.github.suqi8.coui.kmp.basic.SwitchColors
 import io.github.suqi8.coui.kmp.basic.SwitchDefaults
 import io.github.suqi8.coui.kmp.preference.internal.EndActionsSlot
+import io.github.suqi8.coui.kmp.preference.internal.NoEndActions
 import io.github.suqi8.coui.kmp.utils.CouiHapticEffect
 import io.github.suqi8.coui.kmp.utils.rememberCouiHaptic
 
@@ -71,7 +72,7 @@ fun SwitchLoadingPreference(
     summary: String? = null,
     summaryColor: BasicComponentColors = BasicComponentDefaults.summaryColor(),
     startAction: @Composable (() -> Unit)? = null,
-    endActions: @Composable RowScope.() -> Unit = {},
+    endActions: @Composable RowScope.() -> Unit = NoEndActions,
     bottomAction: (@Composable () -> Unit)? = null,
     switchColors: SwitchColors = SwitchDefaults.switchColors(),
     insideMargin: PaddingValues = BasicComponentDefaults.InsideMargin,
@@ -103,7 +104,7 @@ fun SwitchLoadingPreference(
         summaryColor = summaryColor,
         startAction = startAction,
         endActions = {
-            EndActionsSlot(endSpacing = 8.dp) { endActions() }
+            if (endActions !== NoEndActions) EndActionsSlot(endSpacing = 8.dp) { endActions() }
             // coui_preference_widget_switchload: a passive COUISwitch (clickable / focusable false).
             Switch(
                 checked = checked,

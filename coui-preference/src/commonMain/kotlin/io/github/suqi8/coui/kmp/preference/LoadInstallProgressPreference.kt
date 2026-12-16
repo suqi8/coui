@@ -19,6 +19,7 @@ import io.github.suqi8.coui.kmp.basic.InstallLoadState
 import io.github.suqi8.coui.kmp.basic.InstallLoadStyle
 import io.github.suqi8.coui.kmp.basic.LocalCardListPosition
 import io.github.suqi8.coui.kmp.preference.internal.EndActionsSlot
+import io.github.suqi8.coui.kmp.preference.internal.NoEndActions
 import io.github.suqi8.coui.kmp.theme.COUITheme
 
 /**
@@ -69,7 +70,7 @@ fun LoadInstallProgressPreference(
     progressColors: InstallLoadProgressColors = InstallLoadProgressDefaults.installLoadProgressColors(),
     progressTextStyle: TextStyle = COUITheme.textStyles.buttonM,
     startAction: @Composable (() -> Unit)? = null,
-    endActions: @Composable RowScope.() -> Unit = {},
+    endActions: @Composable RowScope.() -> Unit = NoEndActions,
     bottomAction: (@Composable () -> Unit)? = null,
     insideMargin: PaddingValues = BasicComponentDefaults.InsideMargin,
     cardListPosition: CardListPosition = LocalCardListPosition.current,
@@ -87,7 +88,7 @@ fun LoadInstallProgressPreference(
         summaryColor = summaryColor,
         startAction = startAction,
         endActions = {
-            EndActionsSlot(endSpacing = 8.dp) { endActions() }
+            if (endActions !== NoEndActions) EndActionsSlot(endSpacing = 8.dp) { endActions() }
             InstallLoadProgress(
                 text = progressText,
                 onClick = onProgressClick,
