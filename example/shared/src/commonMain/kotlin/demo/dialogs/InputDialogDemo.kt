@@ -185,6 +185,7 @@ private fun ColumnScope.InputDialogPlayground() {
             enableWindowDim = windowDim,
             onDismissRequest = onDismissRequest,
             materialStroke = blur != null,
+            materialBlur = blur != null,
         )
     }
 }
@@ -237,6 +238,7 @@ private fun ColumnScope.InputDialogsVariant() {
         onDismissRequest = { showRename = false },
         onDismissFinished = { renameHoldDown = false },
         materialStroke = blur != null,
+        materialBlur = blur != null,
     )
     OverlayInputDialog(
         show = showPassword,
@@ -253,5 +255,6 @@ private fun ColumnScope.InputDialogsVariant() {
         onDismissRequest = { showPassword = false },
         onDismissFinished = { passwordHoldDown = false },
         materialStroke = blur != null,
+        materialBlur = blur != null,
     )
 }

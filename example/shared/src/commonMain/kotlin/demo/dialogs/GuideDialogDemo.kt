@@ -245,6 +245,7 @@ private fun GuideDialog(
             backgroundColor = blur?.backgroundColor ?: DialogDefaults.backgroundColor(),
             enableWindowDim = enableWindowDim,
             materialStroke = blur != null,
+            materialBlur = blur != null,
             onDismissFinished = onDismissFinished,
         )
     }

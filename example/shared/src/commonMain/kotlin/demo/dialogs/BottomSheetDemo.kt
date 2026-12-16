@@ -271,6 +271,7 @@ private fun ColumnScope.BottomSheetPlayground() {
             enablePullUp = pullUp,
             enableNestedScroll = nestedScroll,
             materialStroke = blur != null,
+            materialBlur = blur != null,
         ) {
             SheetRowsContent(rowCount = rowCount)
         }
@@ -420,6 +421,7 @@ private fun OverlaySheetDemo(
         draggable = draggable,
         enableNestedScroll = nestedScroll,
         materialStroke = blur != null,
+        materialBlur = blur != null,
     ) {
         SheetControlsContent(
             allowDismiss = allowDismiss,

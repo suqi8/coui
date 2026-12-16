@@ -55,6 +55,7 @@ import io.github.suqi8.coui.kmp.blur.LayerBackdrop
 import io.github.suqi8.coui.kmp.blur.TopAppBarGlow
 import io.github.suqi8.coui.kmp.blur.layerBackdrop
 import io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop
+import io.github.suqi8.coui.kmp.effect.LocalPanelMaterialBlur
 import io.github.suqi8.coui.kmp.effect.LocalPopupMaterialBlur
 import io.github.suqi8.coui.kmp.interfaces.ExperimentalScrollBarApi
 import io.github.suqi8.coui.kmp.theme.COUITheme
@@ -223,6 +224,7 @@ fun AppPageScaffold(
             CompositionLocalProvider(
                 LocalPageBackdrop provides backdrop,
                 LocalPopupMaterialBlur provides popupMaterialBlur,
+                LocalPanelMaterialBlur provides popupMaterialBlur,
             ) {
                 content(scope)
             }

@@ -273,6 +273,7 @@ private fun DemoAlertDialog(
             onDismissRequest = onDismissRequest,
             onDismissFinished = onDismissFinished,
             materialStroke = blur != null,
+            materialBlur = blur != null,
         ) {
             DialogButtonBar(negative = negative, positive = positive, neutral = neutral)
         }
