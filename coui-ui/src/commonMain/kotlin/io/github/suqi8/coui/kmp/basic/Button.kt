@@ -43,6 +43,7 @@ import io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop
 import io.github.suqi8.coui.kmp.effect.TouchMotionState
 import io.github.suqi8.coui.kmp.effect.couiFocusStroke
 import io.github.suqi8.coui.kmp.effect.couiTouchMotion
+import io.github.suqi8.coui.kmp.effect.flatten
 import io.github.suqi8.coui.kmp.shader.isRuntimeShaderSupported
 import io.github.suqi8.coui.kmp.squircle.SquircleShape
 import io.github.suqi8.coui.kmp.squircle.squircleSurface
@@ -228,6 +229,10 @@ internal fun CouiButton(
     }
     // With the backdrop the filtered backdrop is the fill; the mask is drawn over it.
     val surfaceColor = if (backdropSpec != null) Color.Transparent else containerColor
+    // What the material stroke blends into: the fill, or the filtered backdrop (taken over the page
+    // colour, as the backdrop itself cannot be read here).
+    val page = COUITheme.colorScheme.backgroundWithCard
+    val strokeContent = remember(backdropSpec, containerColor, page) { backdropSpec?.flatten(page) ?: containerColor }
     val surfaceModifier = if (cornerRadius == Dp.Unspecified) {
         // COUIButton.updateRoundRectPath: a height-derived capsule takes the 1.0 soft capsule weight.
         Modifier.squircleSurface(color = surfaceColor, cornerRadius = COUIRoundCorner.Full, weight = COUIRoundCorner.CapsuleWeight)
@@ -255,7 +260,7 @@ internal fun CouiButton(
                 .then(maskModifier)
                 .then(
                     if (materialType != null) {
-                        Modifier.contentButtonMaterial(materialType, enabled, cornerRadius)
+                        Modifier.contentButtonMaterial(materialType, enabled, cornerRadius, strokeContent)
                     } else {
                         Modifier
                     },

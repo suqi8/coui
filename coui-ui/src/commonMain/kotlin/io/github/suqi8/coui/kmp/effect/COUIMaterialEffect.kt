@@ -414,12 +414,20 @@ object COUIMaterialEffect {
      *   stroke presets and no spotlight.
      * @param cornerRadius The explicit corner radius, or [Dp.Unspecified] for a capsule at half
      *   the height (`drawableRadius = -1`).
+     * @param content What lies under the stroke in the button's layer: the fill, or the filtered
+     *   backdrop (flattened to one colour) when the backdrop replaces it. libhwui damps the inner
+     *   shadow and lifts the edge from that content's luminance. A framework edge scales the
+     *   unpremultiplied content by `1 + k`, which a colour dodge can only do on an opaque layer (on a
+     *   translucent one it makes the layer opaque under the line, a dark ring), so over translucent
+     *   content (a transparent-type fill without a backdrop) the edge pass is skipped: COUI always
+     *   draws that type over its backdrop blur, and a white fill would stay white anyway.
      */
     @Composable
     internal fun Modifier.contentButtonMaterial(
         type: ContentButtonMaterialType,
         enabled: Boolean,
         cornerRadius: Dp,
+        content: Color,
     ): Modifier {
         val shaders = remember {
             if (isRuntimeShaderSupported()) {
@@ -434,7 +442,9 @@ object COUIMaterialEffect {
         val spotlight = remember { SpotLightState() }
         val scope = rememberCoroutineScope()
         val stroke = type.stroke(isDark, enabled)
-        val contentLuminance = topBarFillLuminance(COUITheme.colorScheme.backgroundWithCard, isDark)
+        val contentLuminance = frameworkContentLuminance(content, COUITheme.colorScheme.backgroundWithCard)
+        // Without a backdrop a translucent fill (the transparent type) stays translucent in the layer.
+        val translucentContent = content.alpha < 1f
         val spotIntensity = type.spotLight.endIntensity(isDark)
         val spotBlend = type.spotLight.blendMode(isDark)
 
@@ -484,7 +494,8 @@ object COUIMaterialEffect {
                     splitFrameworkStroke(shadowPass = shaders.first, edgePass = edgePass, contentLuminance = contentLuminance)
                 }
                 val shadowBrush = shaders.first.asBrush()
-                val edgeBrush = if (framework) edgePass.asBrush() else null
+                val edgeBrush = if (framework && !translucentContent) edgePass.asBrush() else null
+                val shadowBlend = if (framework) FrameworkShadowBlendMode else BlendMode.SrcOver
 
                 onDrawWithContent {
                     val glow = spotlight.progress.value
@@ -501,7 +512,7 @@ object COUIMaterialEffect {
                     }
                     // The edge shader carries its own SDF mask.
                     if (edgeBrush != null) drawRect(edgeBrush, blendMode = FrameworkEdgeBlendMode)
-                    drawRect(shadowBrush, blendMode = if (edgeBrush != null) FrameworkShadowBlendMode else BlendMode.SrcOver)
+                    drawRect(shadowBrush, blendMode = shadowBlend)
                     drawContent()
                 }
             }
