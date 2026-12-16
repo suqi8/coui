@@ -97,7 +97,6 @@ fun WindowListDialog(
         enableWindowDim = enableWindowDim,
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished,
-        topInset = windowDialogTopInset(),
         materialStroke = materialStroke,
     )
 }
@@ -175,7 +174,6 @@ fun WindowSingleChoiceDialog(
         enableWindowDim = enableWindowDim,
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished,
-        topInset = windowDialogTopInset(),
         materialStroke = materialStroke,
     )
 }
@@ -269,7 +267,6 @@ fun WindowMultiChoiceDialog(
         enableWindowDim = enableWindowDim,
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished,
-        topInset = windowDialogTopInset(),
         materialStroke = materialStroke,
     )
 }
@@ -291,16 +288,5 @@ internal fun WindowDialogHost(
                 content()
             }
         }
-    }
-}
-
-/** The top safe inset of a window dialog: the tallest of the status bar, caption bar and cutout. */
-@Composable
-internal fun windowDialogTopInset(): Dp {
-    val statusBarsPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val captionBarPadding = WindowInsets.captionBar.asPaddingValues().calculateTopPadding()
-    val displayCutoutPadding = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
-    return remember(statusBarsPadding, captionBarPadding, displayCutoutPadding) {
-        maxOf(statusBarsPadding, captionBarPadding, displayCutoutPadding)
     }
 }

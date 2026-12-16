@@ -5,6 +5,7 @@ package io.github.suqi8.coui.kmp.overlay
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -311,7 +312,7 @@ internal fun OverlayDialogHost(
     content: @Composable () -> Unit,
 ) {
     val visibleState = remember { mutableStateOf(false) }
-    visibleState.value = visible
+    SideEffect { visibleState.value = visible }
     DialogLayout(
         visible = visibleState,
         enableWindowDim = false,

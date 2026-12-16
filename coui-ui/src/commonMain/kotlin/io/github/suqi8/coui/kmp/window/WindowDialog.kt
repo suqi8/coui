@@ -86,13 +86,6 @@ fun WindowDialog(
     customContent: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    val statusBarsPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val captionBarPadding = WindowInsets.captionBar.asPaddingValues().calculateTopPadding()
-    val displayCutoutPadding = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
-    val safeTopInset = remember(statusBarsPadding, captionBarPadding, displayCutoutPadding) {
-        maxOf(statusBarsPadding, captionBarPadding, displayCutoutPadding)
-    }
-
     val currentOnDismissRequest = rememberUpdatedState(onDismissRequest)
 
     DialogContentLayout(
@@ -122,21 +115,12 @@ fun WindowDialog(
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished,
         defaultWindowInsetsPadding = defaultWindowInsetsPadding,
-        topInset = safeTopInset,
         maxWidth = maxWidth,
         largeScreen = largeScreen,
         cornerRadius = cornerRadius,
         backgroundModifier = backgroundModifier,
         materialStroke = materialStroke,
         customContent = customContent,
-        content = {
-            CompositionLocalProvider(
-                LocalDismissState provides {
-                    currentOnDismissRequest.value?.invoke()
-                },
-            ) {
-                content()
-            }
-        },
+        content = content,
     )
 }

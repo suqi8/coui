@@ -105,14 +105,6 @@ fun WindowListPopup(
         backgroundModifier = backgroundModifier,
         materialBlur = materialBlur,
         materialEffect = materialEffect,
-        content = {
-            CompositionLocalProvider(
-                LocalDismissState provides {
-                    currentOnDismissRequest.value?.invoke()
-                },
-            ) {
-                content()
-            }
-        },
+        content = content,
     )
 }

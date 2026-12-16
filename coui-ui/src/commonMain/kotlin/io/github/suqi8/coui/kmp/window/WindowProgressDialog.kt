@@ -74,7 +74,6 @@ fun WindowProgressDialog(
         enableWindowDim = enableWindowDim,
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished,
-        topInset = windowDialogTopInset(),
         materialStroke = materialStroke,
     )
 }

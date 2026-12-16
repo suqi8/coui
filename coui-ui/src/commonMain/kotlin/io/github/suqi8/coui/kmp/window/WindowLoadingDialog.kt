@@ -65,13 +65,6 @@ fun WindowLoadingDialog(
     titleColor: Color = DialogDefaults.titleColor(),
     cancelAction: DialogButtonBarAction? = null,
 ) {
-    val statusBarsPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val captionBarPadding = WindowInsets.captionBar.asPaddingValues().calculateTopPadding()
-    val displayCutoutPadding = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
-    val safeTopInset = remember(statusBarsPadding, captionBarPadding, displayCutoutPadding) {
-        maxOf(statusBarsPadding, captionBarPadding, displayCutoutPadding)
-    }
-
     val currentOnDismissRequest = rememberUpdatedState(onDismissRequest)
 
     LoadingDialogContentLayout(
@@ -96,7 +89,6 @@ fun WindowLoadingDialog(
         enableWindowDim = enableWindowDim,
         onDismissRequest = onDismissRequest,
         onDismissFinished = onDismissFinished,
-        topInset = safeTopInset,
         materialStroke = materialStroke,
         title = title,
         titleColor = titleColor,

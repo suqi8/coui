@@ -71,12 +71,6 @@ fun WindowGuideDialog(
     materialStroke: Boolean = false,
     onDismissFinished: (() -> Unit)? = null,
 ) {
-    val statusBarsPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val captionBarPadding = WindowInsets.captionBar.asPaddingValues().calculateTopPadding()
-    val displayCutoutPadding = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
-    val safeTopInset = remember(statusBarsPadding, captionBarPadding, displayCutoutPadding) {
-        maxOf(statusBarsPadding, captionBarPadding, displayCutoutPadding)
-    }
     val currentOnDismissRequest = rememberUpdatedState(onDismissRequest)
 
     GuideDialogContentLayout(
@@ -111,6 +105,5 @@ fun WindowGuideDialog(
         enableWindowDim = enableWindowDim,
         materialStroke = materialStroke,
         onDismissFinished = onDismissFinished,
-        topInset = safeTopInset,
     )
 }

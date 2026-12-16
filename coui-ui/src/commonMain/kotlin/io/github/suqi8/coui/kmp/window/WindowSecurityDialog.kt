@@ -83,13 +83,6 @@ fun WindowSecurityDialog(
     onDismissFinished: (() -> Unit)? = null,
     materialStroke: Boolean = false,
 ) {
-    val statusBarsPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val captionBarPadding = WindowInsets.captionBar.asPaddingValues().calculateTopPadding()
-    val displayCutoutPadding = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
-    val safeTopInset = remember(statusBarsPadding, captionBarPadding, displayCutoutPadding) {
-        maxOf(statusBarsPadding, captionBarPadding, displayCutoutPadding)
-    }
-
     val currentOnCancel = rememberUpdatedState(onCancel)
 
     SecurityDialogContentLayout(
@@ -125,7 +118,6 @@ fun WindowSecurityDialog(
         colors = colors,
         enableWindowDim = enableWindowDim,
         onDismissFinished = onDismissFinished,
-        topInset = safeTopInset,
         materialStroke = materialStroke,
     )
 }

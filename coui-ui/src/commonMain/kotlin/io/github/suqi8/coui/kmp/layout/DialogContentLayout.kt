@@ -160,12 +160,18 @@ internal fun DialogContentLayout(
     val keyboardController = LocalSoftwareKeyboardController.current
     val isCentered = forceCentered || (largeScreen ?: DialogDefaults.isLargeScreen())
 
+    // Kept across the close so a reopen during the exit can clear what a back gesture left behind.
+    val dimAlpha = remember { mutableFloatStateOf(1f) }
+    val backProgress = remember { Animatable(0f) }
+
     LaunchedEffect(show) {
         // Snapshot at launch so a window-resize crossing the breakpoint mid-animation does not
         // swap the spec or relaunch the effect.
         val centeredAtStart = isCentered
         if (show) {
             internalVisible.value = true
+            backProgress.snapTo(0f)
+            dimAlpha.floatValue = 1f
             if (enableWindowDim) {
                 launch { dimProgress.animateTo(1f, tween(EnterDurationMillis, easing = DialogEnterEasing)) }
             }
@@ -195,9 +201,7 @@ internal fun DialogContentLayout(
     if (!show && !internalVisible.value) return
 
     val coroutineScope = rememberCoroutineScope()
-    val dimAlpha = remember { mutableFloatStateOf(1f) }
     val dialogHeightPx = remember { mutableIntStateOf(0) }
-    val backProgress = remember { Animatable(0f) }
     val currentOnDismissRequest by rememberUpdatedState(onDismissRequest)
 
     val windowInfo = LocalWindowInfo.current

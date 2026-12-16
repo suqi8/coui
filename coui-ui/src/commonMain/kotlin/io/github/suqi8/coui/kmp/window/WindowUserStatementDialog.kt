@@ -86,12 +86,6 @@ fun WindowUserStatementDialog(
     materialStroke: Boolean = false,
     customContent: (@Composable () -> Unit)? = null,
 ) {
-    val statusBarsPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val captionBarPadding = WindowInsets.captionBar.asPaddingValues().calculateTopPadding()
-    val displayCutoutPadding = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
-    val safeTopInset = remember(statusBarsPadding, captionBarPadding, displayCutoutPadding) {
-        maxOf(statusBarsPadding, captionBarPadding, displayCutoutPadding)
-    }
     val currentOnDismissRequest = rememberUpdatedState(onDismissRequest)
 
     BottomSheetContentLayout(
@@ -125,28 +119,23 @@ fun WindowUserStatementDialog(
         dismissOnClickOutside = false,
         draggable = false,
         enablePullUp = false,
-        topInset = safeTopInset,
         materialStroke = materialStroke,
         showHeader = false,
     ) {
-        CompositionLocalProvider(
-            LocalDismissState provides { currentOnDismissRequest.value?.invoke() },
-        ) {
-            UserStatementDialogContent(
-                onConfirm = onConfirm,
-                onExit = onExit,
-                logo = logo,
-                title = title,
-                appName = appName,
-                appMessage = appMessage,
-                listItems = listItems,
-                onListItemClick = onListItemClick,
-                statement = statement,
-                protocolText = protocolText,
-                confirmText = confirmText,
-                exitText = exitText,
-                customContent = customContent,
-            )
-        }
+        UserStatementDialogContent(
+            onConfirm = onConfirm,
+            onExit = onExit,
+            logo = logo,
+            title = title,
+            appName = appName,
+            appMessage = appMessage,
+            listItems = listItems,
+            onListItemClick = onListItemClick,
+            statement = statement,
+            protocolText = protocolText,
+            confirmText = confirmText,
+            exitText = exitText,
+            customContent = customContent,
+        )
     }
 }

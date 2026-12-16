@@ -75,12 +75,6 @@ fun WindowIndividualStatementDialog(
     onDismissFinished: (() -> Unit)? = null,
     materialStroke: Boolean = false,
 ) {
-    val statusBarsPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val captionBarPadding = WindowInsets.captionBar.asPaddingValues().calculateTopPadding()
-    val displayCutoutPadding = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
-    val safeTopInset = remember(statusBarsPadding, captionBarPadding, displayCutoutPadding) {
-        maxOf(statusBarsPadding, captionBarPadding, displayCutoutPadding)
-    }
     val currentOnDismissRequest = rememberUpdatedState(onDismissRequest)
 
     BottomSheetContentLayout(
@@ -113,23 +107,18 @@ fun WindowIndividualStatementDialog(
         dismissOnClickOutside = false,
         draggable = false,
         enablePullUp = false,
-        topInset = safeTopInset,
         materialStroke = materialStroke,
         showHeader = false,
     ) {
-        CompositionLocalProvider(
-            LocalDismissState provides { currentOnDismissRequest.value?.invoke() },
-        ) {
-            IndividualStatementDialogContent(
-                show = show,
-                onConfirm = onConfirm,
-                onExit = onExit,
-                title = title,
-                statement = statement,
-                privacyItems = privacyItems,
-                confirmText = confirmText,
-                exitText = exitText,
-            )
-        }
+        IndividualStatementDialogContent(
+            show = show,
+            onConfirm = onConfirm,
+            onExit = onExit,
+            title = title,
+            statement = statement,
+            privacyItems = privacyItems,
+            confirmText = confirmText,
+            exitText = exitText,
+        )
     }
 }

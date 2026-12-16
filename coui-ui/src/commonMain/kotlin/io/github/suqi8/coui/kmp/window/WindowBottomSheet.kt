@@ -102,13 +102,6 @@ fun WindowBottomSheet(
     materialStroke: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val statusBarsPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val captionBarPadding = WindowInsets.captionBar.asPaddingValues().calculateTopPadding()
-    val displayCutoutPadding = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
-    val safeTopInset = remember(statusBarsPadding, captionBarPadding, displayCutoutPadding) {
-        maxOf(statusBarsPadding, captionBarPadding, displayCutoutPadding)
-    }
-
     val currentOnDismissRequest = rememberUpdatedState(onDismissRequest)
 
     BottomSheetContentLayout(
@@ -152,17 +145,8 @@ fun WindowBottomSheet(
         draggable = draggable,
         enablePullUp = enablePullUp,
         enableNestedScroll = enableNestedScroll,
-        topInset = safeTopInset,
         backgroundModifier = backgroundModifier,
         materialStroke = materialStroke,
-        content = {
-            CompositionLocalProvider(
-                LocalDismissState provides {
-                    currentOnDismissRequest.value?.invoke()
-                },
-            ) {
-                content()
-            }
-        },
+        content = content,
     )
 }
