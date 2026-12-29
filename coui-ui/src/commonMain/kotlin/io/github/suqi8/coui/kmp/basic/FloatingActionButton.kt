@@ -42,6 +42,8 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.compositeOver
@@ -61,12 +63,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.suqi8.coui.kmp.effect.CAUSTIC_FAB_SHADOW_ATTENUATION
 import io.github.suqi8.coui.kmp.effect.CausticShadowSpec
 import io.github.suqi8.coui.kmp.effect.ContentButtonMaterialType
 import io.github.suqi8.coui.kmp.effect.FrameworkEdgeBlendMode
 import io.github.suqi8.coui.kmp.effect.FrameworkShadowBlendMode
 import io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled
 import io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop
+import io.github.suqi8.coui.kmp.effect.LocalMaterialPageColor
 import io.github.suqi8.coui.kmp.effect.MaterialBackdropSpec
 import io.github.suqi8.coui.kmp.effect.OplusShadowLevel
 import io.github.suqi8.coui.kmp.effect.ShadowEdgePresets
@@ -80,6 +84,7 @@ import io.github.suqi8.coui.kmp.effect.causticShadow
 import io.github.suqi8.coui.kmp.effect.convertCausticShadowColor
 import io.github.suqi8.coui.kmp.effect.couiFocusStroke
 import io.github.suqi8.coui.kmp.effect.couiTouchMotion
+import io.github.suqi8.coui.kmp.effect.flatten
 import io.github.suqi8.coui.kmp.effect.frameworkContentLuminance
 import io.github.suqi8.coui.kmp.effect.oplusShadow
 import io.github.suqi8.coui.kmp.effect.splitFrameworkStroke
@@ -87,6 +92,8 @@ import io.github.suqi8.coui.kmp.interfaces.HoldDownObserver
 import io.github.suqi8.coui.kmp.shader.RuntimeShader
 import io.github.suqi8.coui.kmp.shader.asBrush
 import io.github.suqi8.coui.kmp.shader.isRuntimeShaderSupported
+import io.github.suqi8.coui.kmp.squircle.squircleSurface
+import io.github.suqi8.coui.kmp.theme.COUIRoundCorner
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.theme.LocalContentColor
 import io.github.suqi8.coui.kmp.utils.CouiHapticEffect
@@ -207,9 +214,10 @@ fun FloatingActionButton(
 
     // COUIFloatingButton.ensureBlurEffect: the filtered backdrop replaces the fill when a backdrop
     // is available; otherwise the opaque fill of the non-blur path stays.
+    val pageColor = LocalMaterialPageColor.current.takeOrElse { COUITheme.colorScheme.background }
     val backdropProvider = LocalMaterialBackdrop.current
-    val backdropModifier = if (materialActive && backdropProvider != null) {
-        val spec = remember(isDark, enabled, containerColor, disabledContainerColor, themeFill) {
+    val backdropSpec = if (materialActive && backdropProvider != null) {
+        remember(isDark, enabled, containerColor, disabledContainerColor, themeFill) {
             fabBackdropSpec(
                 isDark = isDark,
                 enabled = enabled,
@@ -218,14 +226,44 @@ fun FloatingActionButton(
                 themeFill = containerColor == themeFill,
             )
         }
-        remember(backdropProvider, spec, shape) { backdropProvider.materialBackdrop(spec, shape) }
     } else {
         null
     }
-    val fillColor = when {
-        backdropModifier != null -> Color.Transparent
-        enabled -> containerColor
-        else -> disabledContainerColor
+    val backdropModifier = if (backdropProvider != null && backdropSpec != null) {
+        // The enclosing offscreen surface carves the final shape after the ColorDodge edge pass;
+        // keeping the backdrop full-rect avoids dark fringes along anti-aliased edges.
+        remember(backdropProvider, backdropSpec) { backdropProvider.materialBackdrop(backdropSpec, RectangleShape) }
+    } else {
+        null
+    }
+    val baseFillColor = if (enabled) containerColor else disabledContainerColor
+    val fillColor = if (backdropModifier != null) Color.Transparent else baseFillColor
+    val strokeContent = remember(backdropSpec, baseFillColor, pageColor) {
+        backdropSpec?.flatten(pageColor) ?: baseFillColor
+    }
+    val strokeLuminance = frameworkContentLuminance(strokeContent, pageColor)
+    // Without a backdrop, a translucent fill (Secondary / Translate) keeps da < 1 inside offscreen
+    // layers (show/hide fade, speed-dial fade): ColorDodge inflates alpha to 1 into a dark ring and
+    // alpha-0 Plus pushes rgb > a, which wraps in Skia's premultiplied SrcOver on bright pages. Use
+    // the premultiplied SrcOver stroke path instead so rgb <= a always holds.
+    val translucentLayer = backdropModifier == null && fillColor.alpha < 1f
+    val surfaceModifier = when {
+        !materialActive -> Modifier.clip(shape).background(fillColor)
+
+        shape == CircleShape -> Modifier.squircleSurface(
+            color = fillColor,
+            cornerRadius = COUIRoundCorner.Full,
+            weight = COUIRoundCorner.CircularWeight,
+        )
+
+        else ->
+            Modifier
+                .graphicsLayer {
+                    clip = true
+                    this.shape = shape
+                    compositingStrategy = CompositingStrategy.Offscreen
+                }
+                .background(fillColor)
     }
 
     // COUIFABShadowUtils.setOuterShadowEffect: with the material the caustic_fab shadow in black,
@@ -284,18 +322,19 @@ fun FloatingActionButton(
                         // getMainFloatingButtonBackgroundColorInt: the button colour, not the transparent
                         // fill a material backdrop leaves.
                         color = convertCausticShadowColor(
-                            if (enabled) containerColor else disabledContainerColor,
+                            baseFillColor,
                             FloatingActionButtonDefaults.CausticAlpha,
                         ),
                         cornerRadius = FloatingActionButtonDefaults.CausticCornerRadius,
-                        pageLuminance = causticLuminance(COUITheme.colorScheme.background),
+                        pageLuminance = causticLuminance(pageColor),
+                        shadowAttenuation = CAUSTIC_FAB_SHADOW_ATTENUATION,
                     )
                 } else {
                     Modifier
                 },
             )
+            .then(surfaceModifier)
             .then(backdropModifier ?: Modifier)
-            .clip(shape)
             .then(
                 if (spotLightActive && spotLightShader != null) {
                     Modifier
@@ -305,8 +344,7 @@ fun FloatingActionButton(
                     Modifier
                 },
             )
-            .background(fillColor)
-            .then(if (materialActive) Modifier.fabMaterialStroke(isDark, enabled, frameworkContentLuminance(fillColor, COUITheme.colorScheme.backgroundWithCard)) else Modifier)
+            .then(if (materialActive) Modifier.fabMaterialStroke(isDark, enabled, strokeLuminance, translucentLayer) else Modifier)
             .then(hapticModifier)
             .clickable(
                 interactionSource = interactionSource,
@@ -329,14 +367,27 @@ fun FloatingActionButton(
  * Drawn over the fill and below the icon.
  */
 @Composable
-private fun Modifier.fabMaterialStroke(isDark: Boolean, enabled: Boolean, contentLuminance: Float): Modifier {
+private fun Modifier.fabMaterialStroke(
+    isDark: Boolean,
+    enabled: Boolean,
+    contentLuminance: Float,
+    translucentLayer: Boolean,
+): Modifier {
     val shader = remember { RuntimeShader(ShadowEdgeShader.Source) }
     // The edge-light pass of the framework stroke (see FrameworkEdgeBlendMode).
     val edgePass = remember { RuntimeShader(ShadowEdgeShader.Source) }
     val params = fabStrokeParams(isDark, enabled)
     return this.drawWithCache {
         val radius = min(size.width, size.height) / 2f
-        for (pass in listOf(shader, edgePass)) {
+        val shadowGain = if (translucentLayer) {
+            val lum = contentLuminance.coerceIn(0.01f, 1f)
+            val shadowGray = ((lum - 0.6f) * 1.6f).coerceIn(0f, 1f)
+            (1f - shadowGray) * (1f - shadowGray)
+        } else {
+            1f
+        }
+        val passes = if (translucentLayer) listOf(shader) else listOf(shader, edgePass)
+        for (pass in passes) {
             pass.setFloatUniform(
                 "u_commonArray",
                 ShadowEdgeShader.commonArray(size.width, size.height, radius, weight = FabCornerWeight),
@@ -349,8 +400,8 @@ private fun Modifier.fabMaterialStroke(isDark: Boolean, enabled: Boolean, conten
                     width = size.width,
                     height = size.height,
                     fadeWidthScale = params.shadowFadeScale,
-                    fadeAlphaInScale = params.shadowFadeIn,
-                    fadeAlphaOutScale = params.shadowFadeOut,
+                    fadeAlphaInScale = params.shadowFadeIn * shadowGain,
+                    fadeAlphaOutScale = params.shadowFadeOut * shadowGain,
                     density = density,
                 ),
             )
@@ -368,13 +419,21 @@ private fun Modifier.fabMaterialStroke(isDark: Boolean, enabled: Boolean, conten
                 ),
             )
         }
-        splitFrameworkStroke(shadowPass = shader, edgePass = edgePass, contentLuminance = contentLuminance)
+        if (translucentLayer) {
+            shader.setFloatUniform("u_framework", 0f)
+        } else {
+            splitFrameworkStroke(shadowPass = shader, edgePass = edgePass, contentLuminance = contentLuminance)
+        }
         val shadowBrush = shader.asBrush()
-        val edgeBrush = edgePass.asBrush()
+        val edgeBrush = if (translucentLayer) null else edgePass.asBrush()
         onDrawWithContent {
             // The edge shader carries its own SDF mask.
-            drawRect(edgeBrush, blendMode = FrameworkEdgeBlendMode)
-            drawRect(shadowBrush, blendMode = FrameworkShadowBlendMode)
+            if (edgeBrush != null) {
+                drawRect(edgeBrush, blendMode = FrameworkEdgeBlendMode)
+                drawRect(shadowBrush, blendMode = FrameworkShadowBlendMode)
+            } else {
+                drawRect(shadowBrush, blendMode = BlendMode.SrcOver)
+            }
             drawContent()
         }
     }
@@ -907,6 +966,7 @@ private fun ExpandableFabItem(
                 onClick = onClick,
                 enabled = item.enabled,
                 fill = if (item.enabled) labelFill else labelFill.copy(alpha = labelFill.alpha * FAB_LABEL_DISABLED_ALPHA),
+                themeFill = item.labelContainerColor == Color.Unspecified || item.labelContainerColor == primary,
                 textColor = when {
                     item.enabled -> labelText
                     isDark -> FabLabelDisabledTextColorDark
@@ -961,52 +1021,62 @@ private fun ExpandableFabLabel(
     onClick: () -> Unit,
     enabled: Boolean,
     fill: Color,
+    themeFill: Boolean,
     textColor: Color,
     shadowColor: Color,
     material: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val isDark = COUITheme.colorScheme.isDark
+    val pageColor = LocalMaterialPageColor.current.takeOrElse { COUITheme.colorScheme.background }
     val shadersSupported = remember { isRuntimeShaderSupported() }
     val materialActive = material && shadersSupported
     val backdropProvider = LocalMaterialBackdrop.current
     val backdropSpec = if (materialActive && backdropProvider != null) {
-        ContentButtonMaterialType.Primary.backdropSpec(isDark, enabled, fill)
+        val base = ContentButtonMaterialType.Primary.backdropSpec(isDark, enabled, fill)
+        // COUIFloatingButtonLabel.ensureBlurEffect: custom label colors pass through
+        // getNonThemeFabColor, keeping the custom fill alpha instead of 229/230/77.
+        if (themeFill) base else base?.copy(layer1 = fill)
     } else {
         null
     }
     val backdropModifier = if (backdropProvider != null && backdropSpec != null) {
-        remember(backdropProvider, backdropSpec) { backdropProvider.materialBackdrop(backdropSpec, CircleShape) }
+        // squircleSurface carves the capsule after the ColorDodge edge pass; keeping the backdrop
+        // full-rect avoids dark fringes along anti-aliased edges.
+        remember(backdropProvider, backdropSpec) { backdropProvider.materialBackdrop(backdropSpec, RectangleShape) }
     } else {
         null
     }
+    val fillColor = if (backdropModifier != null) Color.Transparent else fill
+    val strokeContent = remember(backdropSpec, fill, pageColor) { backdropSpec?.flatten(pageColor) ?: fill }
+    val strokeLuminance = frameworkContentLuminance(strokeContent, pageColor)
+    val translucentLayer = backdropModifier == null && fillColor.alpha < 1f
     Box(
         modifier = modifier
+            // COUIFloatingButtonLabel always uses ShadowUtils.setElevationToFloatingActionButton
+            // on mLabelBackground (only mChildFloatingButton switches to CausticFab + Level6Fab).
+            .oplusShadow(
+                level = OplusShadowLevel.FloatButton,
+                shape = CircleShape,
+                cornerRadius = FloatingActionButtonDefaults.CausticCornerRadius,
+                isDark = isDark,
+                color = shadowColor.copy(alpha = FloatingActionButtonDefaults.ShadowAlpha),
+            )
             .then(
                 if (materialActive) {
-                    // COUIFloatingButtonLabel: setOuterShadowEffect on the child button too.
-                    Modifier
-                        .oplusShadow(OplusShadowLevel.CausticFab, CircleShape, FloatingActionButtonDefaults.CausticCornerRadius, isDark)
-                        .causticShadow(
-                            spec = CausticShadowSpec.Level6Fab,
-                            color = convertCausticShadowColor(fill, FloatingActionButtonDefaults.CausticAlpha),
-                            cornerRadius = FloatingActionButtonDefaults.CausticCornerRadius,
-                            pageLuminance = causticLuminance(COUITheme.colorScheme.background),
-                        )
-                } else {
-                    Modifier.oplusShadow(
-                        level = OplusShadowLevel.FloatButton,
-                        shape = CircleShape,
-                        cornerRadius = FloatingActionButtonDefaults.CausticCornerRadius,
-                        isDark = isDark,
-                        color = shadowColor.copy(alpha = FloatingActionButtonDefaults.ShadowAlpha),
+                    Modifier.squircleSurface(
+                        color = fillColor,
+                        cornerRadius = COUIRoundCorner.Full,
+                        weight = COUIRoundCorner.CircularWeight,
                     )
+                } else {
+                    Modifier
+                        .clip(CircleShape)
+                        .background(fillColor)
                 },
             )
             .then(backdropModifier ?: Modifier)
-            .clip(CircleShape)
-            .background(if (backdropModifier != null) Color.Transparent else fill)
-            .then(if (materialActive) Modifier.fabLabelMaterialStroke(isDark, frameworkContentLuminance(fill, COUITheme.colorScheme.backgroundWithCard)) else Modifier)
+            .then(if (materialActive) Modifier.fabLabelMaterialStroke(isDark, strokeLuminance, translucentLayer) else Modifier)
             .clickable(
                 interactionSource = null,
                 indication = null,
@@ -1034,24 +1104,51 @@ private fun ExpandableFabLabel(
  * `COUIFloatingButtonLabel.ensureStrokeEffect` keeps the enabled preset when the label is disabled.
  */
 @Composable
-private fun Modifier.fabLabelMaterialStroke(isDark: Boolean, contentLuminance: Float): Modifier {
+private fun Modifier.fabLabelMaterialStroke(
+    isDark: Boolean,
+    contentLuminance: Float,
+    translucentLayer: Boolean,
+): Modifier {
     val shadowPass = remember { RuntimeShader(ShadowEdgeShader.Source) }
     val edgePass = remember { RuntimeShader(ShadowEdgeShader.Source) }
     val params = if (isDark) ShadowEdgePresets.ContentCapsule1Dark else ShadowEdgePresets.ContentCapsule1Light
     return this.drawWithCache {
         val radius = min(size.width, size.height) / 2f
-        configureFloatingNavigationBarEdge(shadowPass, size.width, size.height, radius, params)
-        configureFloatingNavigationBarEdge(edgePass, size.width, size.height, radius, params)
+        val effectiveParams = if (translucentLayer) {
+            val lum = contentLuminance.coerceIn(0.01f, 1f)
+            val shadowGray = ((lum - 0.6f) * 1.6f).coerceIn(0f, 1f)
+            val gain = (1f - shadowGray) * (1f - shadowGray)
+            StrokeEffectParams(
+                edgeAlpha = params.edgeAlpha,
+                edgeWidth = params.edgeWidth,
+                edgeAngle = params.edgeAngle,
+                shadowFadeIn = params.shadowFadeIn * gain,
+                shadowFadeOut = params.shadowFadeOut * gain,
+                shadowFadeScale = params.shadowFadeScale,
+            )
+        } else {
+            params
+        }
+        configureFloatingNavigationBarEdge(shadowPass, size.width, size.height, radius, effectiveParams)
         val common = ShadowEdgeShader.commonArray(size.width, size.height, radius, weight = FabCornerWeight)
         shadowPass.setFloatUniform("u_commonArray", common)
-        edgePass.setFloatUniform("u_commonArray", common)
-        splitFrameworkStroke(shadowPass = shadowPass, edgePass = edgePass, contentLuminance = contentLuminance)
+        if (translucentLayer) {
+            shadowPass.setFloatUniform("u_framework", 0f)
+        } else {
+            configureFloatingNavigationBarEdge(edgePass, size.width, size.height, radius, params)
+            edgePass.setFloatUniform("u_commonArray", common)
+            splitFrameworkStroke(shadowPass = shadowPass, edgePass = edgePass, contentLuminance = contentLuminance)
+        }
         val shadowBrush = shadowPass.asBrush()
-        val edgeBrush = edgePass.asBrush()
+        val edgeBrush = if (translucentLayer) null else edgePass.asBrush()
         onDrawWithContent {
             // The edge shader carries its own SDF mask.
-            drawRect(edgeBrush, blendMode = FrameworkEdgeBlendMode)
-            drawRect(shadowBrush, blendMode = FrameworkShadowBlendMode)
+            if (edgeBrush != null) {
+                drawRect(edgeBrush, blendMode = FrameworkEdgeBlendMode)
+                drawRect(shadowBrush, blendMode = FrameworkShadowBlendMode)
+            } else {
+                drawRect(shadowBrush, blendMode = BlendMode.SrcOver)
+            }
             drawContent()
         }
     }

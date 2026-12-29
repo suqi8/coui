@@ -2,21 +2,42 @@
 // SPDX-License-Identifier: Apache-2.0
 package io.github.suqi8.coui.kmp.basic
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.suqi8.coui.kmp.effect.CAUSTIC_FAB_SHADOW_ATTENUATION
+import io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop
+import io.github.suqi8.coui.kmp.effect.MaterialBackdropProvider
+import io.github.suqi8.coui.kmp.effect.MaterialBackdropSpec
+import io.github.suqi8.coui.kmp.effect.MaterialCausticSpec
+import io.github.suqi8.coui.kmp.effect.flatten
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.theme.darkColorScheme
 import io.github.suqi8.coui.kmp.theme.lightColorScheme
@@ -97,6 +118,230 @@ class FloatingActionButtonTest {
         onNodeWithTag("fab").performClick()
         waitForIdle()
         assertEquals(1, clicks)
+    }
+
+    @Test
+    fun fadingFabsAvoidDarkRingsAndPremultipliedOverflow() = runComposeUiTest {
+        val fadeLayer = Modifier.graphicsLayer {
+            alpha = 0.5f
+            compositingStrategy = CompositingStrategy.Offscreen
+        }
+        var scene by mutableIntStateOf(0)
+        setContent {
+            CompositionLocalProvider(LocalDensity provides Density(3.5f)) {
+                COUITheme(colors = lightColorScheme()) {
+                    Box(
+                        modifier = Modifier.size(120.dp).background(Color.White),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        when (scene) {
+                            0 -> FloatingActionButton(
+                                onClick = {},
+                                modifier = fadeLayer,
+                                shadowElevation = 0.dp,
+                            ) {}
+
+                            1 -> FloatingActionButton(
+                                onClick = {},
+                                modifier = fadeLayer,
+                                containerColor = FloatingActionButtonDefaults.secondaryContainerColor(),
+                                shadowElevation = 0.dp,
+                            ) {}
+
+                            else -> FloatingActionButton(
+                                onClick = {},
+                                modifier = fadeLayer,
+                                containerColor = Color.White,
+                                shadowElevation = 0.dp,
+                            ) {}
+                        }
+                    }
+                }
+            }
+        }
+
+        // Primary blue FAB fading on white: guard against premultiplied blue channel wraparound.
+        waitForIdle()
+        val primaryPixels = onRoot().captureToImage().toPixelMap()
+        for (y in 0 until primaryPixels.height) {
+            for (x in 0 until primaryPixels.width) {
+                val p = primaryPixels[x, y]
+                assertTrue(
+                    !(p.blue < 0.4f && p.green > 0.6f),
+                    "corrupted non-blue edge pixel at ($x, $y): $p",
+                )
+            }
+        }
+
+        // Secondary translucent FAB (#0F000000) fading on white: no dark ColorDodge ring or black overflow arcs.
+        scene = 1
+        waitForIdle()
+        val secondaryPixels = onRoot().captureToImage().toPixelMap()
+        for (y in 0 until secondaryPixels.height) {
+            for (x in 0 until secondaryPixels.width) {
+                val lum = secondaryPixels[x, y].red * 255f
+                assertTrue(lum >= 242f, "unexpected dark pixel on fading secondary FAB at ($x, $y): $lum")
+            }
+        }
+
+        // Opaque white FAB fading on white: no anti-aliased ColorDodge dark perimeter ring.
+        scene = 2
+        waitForIdle()
+        val whitePixels = onRoot().captureToImage().toPixelMap()
+        for (y in 0 until whitePixels.height) {
+            for (x in 0 until whitePixels.width) {
+                val lum = whitePixels[x, y].red * 255f
+                assertTrue(lum >= 253f, "unexpected dark perimeter pixel on fading white FAB at ($x, $y): $lum")
+            }
+        }
+    }
+
+    @Test
+    fun fabBackdropUsesFullRectShapeAndCausticShadowAttenuation() = runComposeUiTest {
+        var backdropShape: Shape? = null
+        var causticSpec: MaterialCausticSpec? = null
+        val provider = object : MaterialBackdropProvider {
+            override fun materialBackdrop(spec: MaterialBackdropSpec, shape: Shape): Modifier {
+                backdropShape = shape
+                return Modifier.background(spec.flatten(Color.White), shape)
+            }
+
+            override fun causticShadow(
+                spec: MaterialCausticSpec,
+                color: Color,
+                cornerRadius: Dp,
+                fallbackLuminance: Float,
+                oval: Boolean,
+                alphaScale: () -> Float,
+            ): Modifier? {
+                causticSpec = spec
+                return null
+            }
+        }
+        var shadowElevation by mutableStateOf(FloatingActionButtonDefaults.ShadowElevation)
+        setContent {
+            CompositionLocalProvider(LocalDensity provides Density(3.5f)) {
+                COUITheme(colors = lightColorScheme()) {
+                    Box(
+                        modifier = Modifier.size(120.dp).background(Color.White),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CompositionLocalProvider(LocalMaterialBackdrop provides provider) {
+                            FloatingActionButton(
+                                onClick = {},
+                                containerColor = Color.White,
+                                shadowElevation = shadowElevation,
+                            ) {}
+                        }
+                    }
+                }
+            }
+        }
+        waitForIdle()
+        assertEquals(RectangleShape, backdropShape, "FAB backdrop must stay full-rect inside squircleSurface")
+        assertEquals(
+            CAUSTIC_FAB_SHADOW_ATTENUATION,
+            causticSpec?.shadowAttenuation,
+            "FAB causticShadow must forward CausticFab shadow attenuation",
+        )
+        // With shadow off, every pixel on the 360-degree anti-aliased perimeter must stay bright white.
+        shadowElevation = 0.dp
+        waitForIdle()
+        val pixels = onRoot().captureToImage().toPixelMap()
+        for (y in 0 until pixels.height) {
+            for (x in 0 until pixels.width) {
+                val lum = pixels[x, y].red * 255f
+                assertTrue(lum >= 253f, "unexpected dark edge pixel on white FAB with backdrop at ($x, $y): $lum")
+            }
+        }
+    }
+
+    @Test
+    fun expandableFabLabelOmitsCausticShadowAndFadesCleanlyWhenDisabled() = runComposeUiTest {
+        var causticCalls = 0
+        val backdropSpecs = mutableListOf<MaterialBackdropSpec>()
+        val provider = object : MaterialBackdropProvider {
+            override fun materialBackdrop(spec: MaterialBackdropSpec, shape: Shape): Modifier {
+                backdropSpecs += spec
+                return Modifier.background(spec.flatten(Color.White), shape)
+            }
+
+            override fun causticShadow(
+                spec: MaterialCausticSpec,
+                color: Color,
+                cornerRadius: Dp,
+                fallbackLuminance: Float,
+                oval: Boolean,
+                alphaScale: () -> Float,
+            ): Modifier? {
+                causticCalls++
+                return null
+            }
+        }
+        val customGreen = Color(0xFF10B981)
+        var withBackdrop by mutableIntStateOf(1)
+        var useCustomLabel by mutableIntStateOf(0)
+        setContent {
+            CompositionLocalProvider(LocalDensity provides Density(3.5f)) {
+                COUITheme(colors = lightColorScheme()) {
+                    Box(
+                        modifier = Modifier.size(220.dp).background(Color.White).padding(24.dp),
+                        contentAlignment = Alignment.BottomEnd,
+                    ) {
+                        CompositionLocalProvider(LocalMaterialBackdrop provides if (withBackdrop == 1) provider else null) {
+                            ExpandableFloatingActionButton(
+                                expanded = true,
+                                onExpandedChange = {},
+                                items = listOf(
+                                    if (useCustomLabel == 0) {
+                                        FloatingActionButtonItem(
+                                            icon = {},
+                                            onClick = {},
+                                            label = "Disabled",
+                                            enabled = false,
+                                        )
+                                    } else {
+                                        FloatingActionButtonItem(
+                                            icon = {},
+                                            onClick = {},
+                                            label = "Custom",
+                                            labelContainerColor = customGreen,
+                                        )
+                                    },
+                                ),
+                            ) {}
+                        }
+                    }
+                }
+            }
+        }
+        mainClock.advanceTimeBy(1000)
+        waitForIdle()
+        // Main FAB + 1 child FAB = 2 caustic casters; the label pill keeps FloatButton shadow only.
+        assertEquals(2, causticCalls, "only main and child FABs should cast Level6Fab caustic light")
+
+        // Custom non-theme label color passes through getNonThemeFabColor without re-alpha'ing to 229/255.
+        backdropSpecs.clear()
+        useCustomLabel = 1
+        waitForIdle()
+        assertTrue(
+            backdropSpecs.any { it.layer1 == customGreen },
+            "custom labelContainerColor must keep its original alpha in backdropSpec",
+        )
+
+        // Without a backdrop, a disabled translucent label inside ExpandableFabItem's fading layer
+        // must not produce a dark ColorDodge ring or black overflow pixels.
+        useCustomLabel = 0
+        withBackdrop = 0
+        waitForIdle()
+        val pixels = onRoot().captureToImage().toPixelMap()
+        for (y in 200 until 450) {
+            for (x in 40 until 320) {
+                val p = pixels[x, y]
+                val lum = (0.2126f * p.red + 0.7152f * p.green + 0.0722f * p.blue) * 255f
+                assertTrue(lum >= 120f, "unexpected dark ColorDodge pixel on disabled FAB label at ($x, $y): $p")
+            }
+        }
     }
 
     private fun assertClose(expected: Int, actual: Int) {

@@ -168,6 +168,12 @@ internal fun convertCausticShadowColor(color: Color, alpha: Float): Color {
 internal const val CAUSTIC_DOWN_SHADOW_ATTENUATION = 0.904f
 
 /**
+ * Transmittance of `OplusShadowLevel.CausticFab` right below a 56dp FAB (`dy = 0.5..3dp`).
+ * Matches libhwui reading the already-shadowed framebuffer in `OplusCausticShadowEffect`.
+ */
+internal const val CAUSTIC_FAB_SHADOW_ATTENUATION = 0.885f
+
+/**
  * Draws the caustic shadow of a [cornerRadius] rounded shape (an oval when [oval]) behind the
  * content, over a page of [pageLuminance], its alpha scaled by [alphaScale] at draw time (ChipTab
  * fades it in with the checked layer). When [LocalMaterialBackdrop] provides a backdrop-sampling
