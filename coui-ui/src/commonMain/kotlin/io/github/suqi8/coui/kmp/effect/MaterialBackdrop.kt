@@ -14,6 +14,8 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import io.github.suqi8.coui.kmp.theme.COUITheme
 
 /**
@@ -130,7 +132,62 @@ fun interface MaterialBackdropProvider {
     fun animatedMaterialBackdrop(spec: () -> MaterialBackdropSpec, shape: Shape): Modifier = Modifier.composed {
         materialBackdrop(spec(), shape)
     }
+
+    /**
+     * Returns a modifier that draws the COUI 17 caustic light behind the modified element while
+     * sampling the recorded backdrop per pixel for luminance damping (matching libhwui's
+     * `OplusCausticShadowEffect`), or `null` to fall back to uniform page-luminance damping.
+     *
+     * @param spec The geometry, shaping, and luminance-damping parameters.
+     * @param color The caustic tint and base alpha.
+     * @param cornerRadius The caster's corner radius.
+     * @param fallbackLuminance The already-attenuated luminance used where the backdrop is unrecorded.
+     * @param oval Whether the caustic silhouette is an oval rather than a rounded rectangle.
+     * @param alphaScale Dynamic alpha multiplier read at draw time.
+     */
+    fun causticShadow(
+        spec: MaterialCausticSpec,
+        color: Color,
+        cornerRadius: Dp,
+        fallbackLuminance: Float,
+        oval: Boolean = false,
+        alphaScale: () -> Float = { 1f },
+    ): Modifier? = null
 }
+
+/**
+ * The parameters of a ColorOS 17 caustic light (`OplusCausticShadowEffect`), passed to
+ * [MaterialBackdropProvider.causticShadow] so a backdrop provider can damp the light per pixel
+ * against the recorded page content behind the control.
+ *
+ * @param left Left layout offset of the caustic field relative to the control.
+ * @param top Top layout offset of the caustic field relative to the control.
+ * @param right Right layout offset of the caustic field relative to the control.
+ * @param bottom Bottom layout offset of the caustic field relative to the control.
+ * @param sdfWidth Distance over which the caustic field fades from its inner rect to its edge.
+ * @param factor0 Shaping exponent (`factor0`).
+ * @param factor1 Shaping blend weight (`factor1`).
+ * @param speed Vertical bottom-weighting exponent (`speed`).
+ * @param luminanceThreshold Backdrop luminance above which damping begins.
+ * @param luminanceIntensity Strength of the light-background damping.
+ * @param shadowAttenuation Transmittance of the view's drop shadow directly under the caustic band,
+ *   applied to the sampled backdrop before luminance damping because libhwui reads the already-shadowed
+ *   framebuffer.
+ */
+@Immutable
+data class MaterialCausticSpec(
+    val left: Dp = 0.dp,
+    val top: Dp = 0.dp,
+    val right: Dp = 0.dp,
+    val bottom: Dp,
+    val sdfWidth: Dp,
+    val factor0: Float = 0.6f,
+    val factor1: Float = 0.6f,
+    val speed: Float = 18f,
+    val luminanceThreshold: Float = 0.45f,
+    val luminanceIntensity: Float = 0.6f,
+    val shadowAttenuation: Float = 1f,
+)
 
 /**
  * The [MaterialBackdropProvider] components such as [io.github.suqi8.coui.kmp.basic.Button] use for

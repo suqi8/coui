@@ -96,10 +96,12 @@ class LayerBackdrop internal constructor(
      * or it sits inside the content this backdrop captures. Either way it would sample a layer that
      * contains itself (a feedback loop), so it draws without the backdrop instead.
      */
-    internal fun shouldSkipSampling(scope: BackdropEffectScopeImpl?): Boolean {
+    internal fun shouldSkipSampling(scope: BackdropEffectScopeImpl?): Boolean = shouldSkipSampling(scope?.isCapturedByAncestor(this) == true)
+
+    internal fun shouldSkipSampling(capturedByAncestor: Boolean): Boolean {
         // The cached ancestor check settles nearly every case: whatever records into this layer is
         // a descendant of its capture node. The recording stack only backs up a custom onDraw.
-        if (scope?.isCapturedByAncestor(this) != true && !isRecording()) return false
+        if (!capturedByAncestor && !isRecording()) return false
         if (!reportedSelfSampling) {
             reportedSelfSampling = true
             println("COUI: Skipping backdrop self-sampling. Place consumers outside the layerBackdrop capture.")

@@ -60,14 +60,14 @@ internal object CausticShadowShader {
             float2 posOptics = pos - recCenter - opticsOffset;
             float2 halfSizeOptics = halfRecSize + float2(u_layout.z - u_layout.x, u_layout.w - u_layout.y) * 0.5;
             float sdf = min(u_sdf, min(halfRecSize.x, halfRecSize.y));
-            if (any(greaterThan(abs(posOptics), halfSizeOptics))) {
+            if (sdf <= 0.0 || any(greaterThan(abs(posOptics), halfSizeOptics))) {
                 return half4(0.0);
             }
             float2 inner = max(halfSizeOptics - sdf, float2(0.0));
             float corner = min(u_corner, min(inner.x, inner.y));
             float opticsSdf = u_oval > 0.5 ? Oval(posOptics, inner) : RBox(posOptics, inner, corner);
-            float value = smoothstep(sdf, 0.0, opticsSdf);
-            value *= pow(smoothstep(inner.y + sdf, -inner.y - sdf, -posOptics.y), u_factors.z);
+            float value = 1.0 - smoothstep(0.0, sdf, opticsSdf);
+            value *= pow(smoothstep(-inner.y - sdf, inner.y + sdf, posOptics.y), u_factors.z);
             if (u_factors.y > 0.001) {
                 value = pow(value, u_factors.x) * u_factors.y + (1.0 - u_factors.y) * value;
             }
@@ -161,9 +161,19 @@ internal fun convertCausticShadowColor(color: Color, alpha: Float): Color {
 }
 
 /**
+ * Transmittance of `OplusShadowLevel.CausticDown` right below a floating bar (`dy = 0.3..3dp`).
+ * libhwui renders the drop shadow before `OplusCausticShadowEffect` reads the framebuffer, so the
+ * caustic damping sees the already-shadowed surface rather than raw page brightness.
+ */
+internal const val CAUSTIC_DOWN_SHADOW_ATTENUATION = 0.904f
+
+/**
  * Draws the caustic shadow of a [cornerRadius] rounded shape (an oval when [oval]) behind the
  * content, over a page of [pageLuminance], its alpha scaled by [alphaScale] at draw time (ChipTab
- * fades it in with the checked layer). Needs runtime shaders; elsewhere it draws nothing.
+ * fades it in with the checked layer). When [LocalMaterialBackdrop] provides a backdrop-sampling
+ * caustic implementation, delegates to it for per-pixel luminance damping; otherwise falls back to
+ * uniform damping using [pageLuminance] * [shadowAttenuation]. Needs runtime shaders; elsewhere it
+ * draws nothing.
  */
 @Suppress("ktlint:compose:modifier-composed-check")
 internal fun Modifier.causticShadow(
@@ -174,12 +184,41 @@ internal fun Modifier.causticShadow(
     oval: Boolean = false,
     luminanceThreshold: Float = 0.45f,
     luminanceIntensity: Float = 0.6f,
+    shadowAttenuation: Float = 1f,
     alphaScale: () -> Float = { 1f },
 ): Modifier = composed {
-    val shader = remember { if (isRuntimeShaderSupported()) RuntimeShader(CausticShadowShader.Source) else null }
-    if (shader == null) return@composed this
+    if (!isRuntimeShaderSupported()) return@composed this
+    val effectiveLuminance = (pageLuminance * shadowAttenuation).coerceIn(0f, 1f)
+    val backdropProvider = LocalMaterialBackdrop.current
+    if (backdropProvider != null) {
+        val materialSpec = remember(spec, luminanceThreshold, luminanceIntensity, shadowAttenuation) {
+            MaterialCausticSpec(
+                left = spec.left,
+                top = spec.top,
+                right = spec.right,
+                bottom = spec.bottom,
+                sdfWidth = spec.sdfWidth,
+                factor0 = spec.factor0,
+                factor1 = spec.factor1,
+                speed = spec.speed,
+                luminanceThreshold = luminanceThreshold,
+                luminanceIntensity = luminanceIntensity,
+                shadowAttenuation = shadowAttenuation,
+            )
+        }
+        val backdropCaustic = backdropProvider.causticShadow(
+            spec = materialSpec,
+            color = color,
+            cornerRadius = cornerRadius,
+            fallbackLuminance = effectiveLuminance,
+            oval = oval,
+            alphaScale = alphaScale,
+        )
+        if (backdropCaustic != null) return@composed this.then(backdropCaustic)
+    }
+    val shader = remember { RuntimeShader(CausticShadowShader.Source) }
     // The native shader damps the light by the gray of the page it falls on.
-    val gray = ((pageLuminance - luminanceThreshold) * luminanceIntensity).coerceIn(0f, 1f)
+    val gray = ((effectiveLuminance - luminanceThreshold) * luminanceIntensity).coerceIn(0f, 1f)
     val alpha = color.alpha * (1f - gray) * (1f - gray)
     val currentAlphaScale by rememberUpdatedState(alphaScale)
     this.drawBehind {

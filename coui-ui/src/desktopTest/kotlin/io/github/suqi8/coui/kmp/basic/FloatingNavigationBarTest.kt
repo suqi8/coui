@@ -2,34 +2,52 @@
 // SPDX-License-Identifier: Apache-2.0
 package io.github.suqi8.coui.kmp.basic
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop
+import io.github.suqi8.coui.kmp.effect.MaterialBackdropProvider
+import io.github.suqi8.coui.kmp.effect.MaterialBackdropSpec
+import io.github.suqi8.coui.kmp.effect.MaterialCausticSpec
+import io.github.suqi8.coui.kmp.effect.flatten
 import io.github.suqi8.coui.kmp.icon.COUIIcons
 import io.github.suqi8.coui.kmp.icon.basic.Check
 import io.github.suqi8.coui.kmp.theme.COUITheme
+import io.github.suqi8.coui.kmp.theme.darkColorScheme
+import io.github.suqi8.coui.kmp.theme.lightColorScheme
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -384,6 +402,164 @@ class FloatingNavigationBarTest {
         }
         // Back at 3 items: the 250dp capsule centred in 368dp.
         assertClose(87.dp, onNodeWithTag("item0").getBoundsInRoot().left, "settled item 0")
+    }
+
+    @Test
+    fun lightCapsuleWithBackdropHasCleanEdgesAndCoui17CausticGlow() = runComposeUiTest {
+        var delegatedSpec: MaterialCausticSpec? = null
+        val provider = object : MaterialBackdropProvider {
+            override fun materialBackdrop(spec: MaterialBackdropSpec, shape: Shape): Modifier = Modifier.background(spec.flatten(Color.White), shape)
+
+            override fun causticShadow(
+                spec: MaterialCausticSpec,
+                color: Color,
+                cornerRadius: Dp,
+                fallbackLuminance: Float,
+                oval: Boolean,
+                alphaScale: () -> Float,
+            ): Modifier? {
+                delegatedSpec = spec
+                return null
+            }
+        }
+        setContent {
+            CompositionLocalProvider(LocalDensity provides Density(3.5f)) {
+                COUITheme(colors = lightColorScheme()) {
+                    Box(
+                        modifier = Modifier.width(280.dp).height(140.dp).background(Color.White),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CompositionLocalProvider(LocalMaterialBackdrop provides provider) {
+                            FloatingNavigationBar(defaultWindowInsetsPadding = false) {
+                                FloatingNavigationBarItem(selected = true, onClick = {}, icon = COUIIcons.Basic.Check, label = "A")
+                                FloatingNavigationBarItem(selected = false, onClick = {}, icon = COUIIcons.Basic.Check, label = "B")
+                                FloatingNavigationBarItem(selected = false, onClick = {}, icon = COUIIcons.Basic.Check, label = "C")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        mainClock.advanceTimeBy(1000)
+        val pixels = onRoot().captureToImage().toPixelMap()
+        val cx = pixels.width / 2
+        // 56dp = 196px centred in 140dp = 490px -> capsule y = 147..342.
+        val causticPeak = pixels[cx, 343].red * 255f
+        val shadowFloor = pixels[cx, 359].red * 255f
+        assertTrue(causticPeak in 244f..247f, "light caustic peak below capsule should match official ~245, got $causticPeak")
+        assertTrue(causticPeak - shadowFloor >= 10f, "light caustic lift above shadow floor ($shadowFloor) should be >= 10, got ${causticPeak - shadowFloor}")
+        assertTrue((delegatedSpec?.shadowAttenuation ?: 1f) < 0.95f, "causticShadow must forward CausticDown shadow attenuation")
+
+        // Guard against ColorDodge dark fringes along the capsule outline and soft-capsule junctions.
+        for (x in 55..(pixels.width - 56)) {
+            for (y in listOf(147, 148, 341, 342)) {
+                val lum = pixels[x, y].red * 255f
+                assertTrue(lum >= 230f, "unexpected dark edge pixel at ($x, $y): $lum")
+            }
+        }
+        for (y in 220..270) {
+            for (x in listOf(57, 58, pixels.width - 59, pixels.width - 58)) {
+                val lum = pixels[x, y].red * 255f
+                assertTrue(lum >= 230f, "unexpected dark cap pixel at ($x, $y): $lum")
+            }
+        }
+    }
+
+    @Test
+    fun darkCapsuleCausticGlowMatchesCoui17() = runComposeUiTest {
+        val pageBg = Color(0xFF0A0A0A)
+        val provider = MaterialBackdropProvider { spec, shape ->
+            Modifier.background(spec.flatten(pageBg), shape)
+        }
+        setContent {
+            CompositionLocalProvider(LocalDensity provides Density(3.5f)) {
+                COUITheme(colors = darkColorScheme()) {
+                    Box(
+                        modifier = Modifier.width(280.dp).height(140.dp).background(pageBg),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CompositionLocalProvider(LocalMaterialBackdrop provides provider) {
+                            FloatingNavigationBar(defaultWindowInsetsPadding = false) {
+                                FloatingNavigationBarItem(selected = true, onClick = {}, icon = COUIIcons.Basic.Check, label = "A")
+                                FloatingNavigationBarItem(selected = false, onClick = {}, icon = COUIIcons.Basic.Check, label = "B")
+                                FloatingNavigationBarItem(selected = false, onClick = {}, icon = COUIIcons.Basic.Check, label = "C")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        mainClock.advanceTimeBy(1000)
+        val pixels = onRoot().captureToImage().toPixelMap()
+        val cx = pixels.width / 2
+        val causticPeak = pixels[cx, 343].red * 255f
+        val shadowFloor = pixels[cx, 362].red * 255f
+        assertTrue(causticPeak in 34f..40f, "dark caustic peak below capsule should match official ~37, got $causticPeak")
+        assertTrue(causticPeak - shadowFloor >= 24f, "dark caustic lift above shadow floor ($shadowFloor) should be >= 24, got ${causticPeak - shadowFloor}")
+    }
+
+    @Test
+    fun editToolbarRendersCoui17CausticLight() = runComposeUiTest {
+        val pageBg = Color(0xFF0A0A0A)
+        val provider = MaterialBackdropProvider { spec, shape ->
+            Modifier.background(spec.flatten(pageBg), shape)
+        }
+        setContent {
+            CompositionLocalProvider(LocalDensity provides Density(3.5f)) {
+                COUITheme(colors = darkColorScheme()) {
+                    Box(
+                        modifier = Modifier.width(280.dp).height(140.dp).background(pageBg),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CompositionLocalProvider(LocalMaterialBackdrop provides provider) {
+                            FloatingEditToolbar(defaultWindowInsetsPadding = false) {
+                                FloatingEditToolbarItem(onClick = {}, icon = COUIIcons.Basic.Check, label = "A")
+                                FloatingEditToolbarItem(onClick = {}, icon = COUIIcons.Basic.Check, label = "B")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        mainClock.advanceTimeBy(1000)
+        val pixels = onRoot().captureToImage().toPixelMap()
+        val cx = pixels.width / 2
+        val causticPeak = pixels[cx, 343].red * 255f
+        val shadowFloor = pixels[cx, 362].red * 255f
+        assertTrue(causticPeak - shadowFloor >= 24f, "edit toolbar should render Level4 caustic glow below capsule, got lift ${causticPeak - shadowFloor}")
+    }
+
+    @Test
+    fun accessoryButtonWithBackdropHasCleanCircularEdge() = runComposeUiTest {
+        val provider = MaterialBackdropProvider { spec, shape ->
+            Modifier.background(spec.flatten(Color.White), shape)
+        }
+        setContent {
+            CompositionLocalProvider(LocalDensity provides Density(3.5f)) {
+                COUITheme(colors = lightColorScheme()) {
+                    Box(
+                        modifier = Modifier.size(120.dp).background(Color.White),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CompositionLocalProvider(LocalMaterialBackdrop provides provider) {
+                            FloatingNavigationBarAccessory(
+                                onClick = {},
+                                icon = COUIIcons.Basic.Check,
+                                contentDescription = "Action",
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        mainClock.advanceTimeBy(1000)
+        val pixels = onRoot().captureToImage().toPixelMap()
+        // 56dp = 196px centred in 120dp = 420px -> circle bounds 112..308, centre (210, 210).
+        // Verify the circular rim has no dark ColorDodge fringe at cardinal edges.
+        for (coord in listOf(210 to 112, 210 to 113, 210 to 307, 210 to 308, 112 to 210, 308 to 210)) {
+            val lum = pixels[coord.first, coord.second].red * 255f
+            assertTrue(lum >= 228f, "unexpected dark edge pixel on circular accessory at $coord: $lum")
+        }
     }
 
     private fun ComposeUiTest.setBar(

@@ -9,13 +9,16 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Dp
 import app.LocalAppSettings
 import io.github.suqi8.coui.kmp.blur.Backdrop
+import io.github.suqi8.coui.kmp.blur.CausticShadowStyle
 import io.github.suqi8.coui.kmp.blur.LayerBackdrop
 import io.github.suqi8.coui.kmp.blur.MaterialBlendMode
 import io.github.suqi8.coui.kmp.blur.MaterialBlurDefaults
 import io.github.suqi8.coui.kmp.blur.MaterialBlurStyle
 import io.github.suqi8.coui.kmp.blur.ViewBlurStyle
+import io.github.suqi8.coui.kmp.blur.couiCausticShadow
 import io.github.suqi8.coui.kmp.blur.couiMaterialBlur
 import io.github.suqi8.coui.kmp.blur.couiViewBlur
 import io.github.suqi8.coui.kmp.blur.isRuntimeShaderSupported
@@ -25,6 +28,7 @@ import io.github.suqi8.coui.kmp.effect.MaterialBackdropSpec
 import io.github.suqi8.coui.kmp.effect.MaterialBlurBlendMode
 import io.github.suqi8.coui.kmp.effect.MaterialBlurProvider
 import io.github.suqi8.coui.kmp.effect.MaterialBlurSpec
+import io.github.suqi8.coui.kmp.effect.MaterialCausticSpec
 import io.github.suqi8.coui.kmp.theme.COUITheme
 
 /**
@@ -83,12 +87,43 @@ fun rememberMaterialBackdropProvider(backdrop: Backdrop?): MaterialBackdropProvi
                 override fun materialBackdrop(spec: MaterialBackdropSpec, shape: Shape): Modifier = Modifier.couiViewBlur(backdrop = backdrop, style = spec.toViewBlurStyle(), shape = shape)
 
                 override fun animatedMaterialBackdrop(spec: () -> MaterialBackdropSpec, shape: Shape): Modifier = Modifier.couiViewBlur(backdrop = backdrop, style = { spec().toViewBlurStyle() }, shape = shape)
+
+                override fun causticShadow(
+                    spec: MaterialCausticSpec,
+                    color: Color,
+                    cornerRadius: Dp,
+                    fallbackLuminance: Float,
+                    oval: Boolean,
+                    alphaScale: () -> Float,
+                ): Modifier = Modifier.couiCausticShadow(
+                    backdrop = backdrop,
+                    style = spec.toCausticShadowStyle(),
+                    color = color,
+                    cornerRadius = cornerRadius,
+                    fallbackLuminance = fallbackLuminance,
+                    oval = oval,
+                    alphaScale = alphaScale,
+                )
             }
         } else {
             null
         }
     }
 }
+
+private fun MaterialCausticSpec.toCausticShadowStyle(): CausticShadowStyle = CausticShadowStyle(
+    left = left,
+    top = top,
+    right = right,
+    bottom = bottom,
+    sdfWidth = sdfWidth,
+    factor0 = factor0,
+    factor1 = factor1,
+    speed = speed,
+    luminanceThreshold = luminanceThreshold,
+    luminanceIntensity = luminanceIntensity,
+    shadowAttenuation = shadowAttenuation,
+)
 
 private fun MaterialBackdropSpec.toViewBlurStyle(): ViewBlurStyle = ViewBlurStyle(
     blurRadiusPx = blurRadiusPx,

@@ -39,7 +39,9 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -62,12 +64,14 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.suqi8.coui.kmp.effect.CAUSTIC_DOWN_SHADOW_ATTENUATION
 import io.github.suqi8.coui.kmp.effect.CausticColor2
 import io.github.suqi8.coui.kmp.effect.CausticShadowSpec
 import io.github.suqi8.coui.kmp.effect.FrameworkEdgeBlendMode
 import io.github.suqi8.coui.kmp.effect.FrameworkShadowBlendMode
 import io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled
 import io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop
+import io.github.suqi8.coui.kmp.effect.LocalMaterialPageColor
 import io.github.suqi8.coui.kmp.effect.MaterialBackdropSpec
 import io.github.suqi8.coui.kmp.effect.ShadowEdgeShader
 import io.github.suqi8.coui.kmp.effect.SpotLightShader
@@ -89,6 +93,7 @@ import io.github.suqi8.coui.kmp.squircle.SquircleShape
 import io.github.suqi8.coui.kmp.squircle.addSquircleRect
 import io.github.suqi8.coui.kmp.squircle.isSquircleEnabled
 import io.github.suqi8.coui.kmp.squircle.squircleBackground
+import io.github.suqi8.coui.kmp.squircle.squircleSurface
 import io.github.suqi8.coui.kmp.theme.COUIRoundCorner
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.theme.LocalDismissState
@@ -198,8 +203,13 @@ internal fun FloatingToolbarCapsule(
     onHidden: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
+    val squircleEnabled = isSquircleEnabled()
+    val shape = remember(cornerRadius, cornerWeight, squircleEnabled) {
+        if (squircleEnabled) SquircleShape(cornerRadius, cornerWeight) else RoundedCornerShape(cornerRadius)
+    }
     val dividerColor = COUITheme.colorScheme.divider
+    val pageColor = LocalMaterialPageColor.current.takeOrElse { COUITheme.colorScheme.background }
+    val causticShadowAttenuation = if (shadowElevation > 0.dp) CAUSTIC_DOWN_SHADOW_ATTENUATION else 1f
 
     // MenuViewAnimatorImpl.updateAttachState: the attach / detach scale spring, restarted from the
     // current scale, about the view centre. There is no fade.
@@ -229,8 +239,9 @@ internal fun FloatingToolbarCapsule(
     val isDark = COUITheme.colorScheme.isDark
     val backdropModifier = if (backdropProvider != null) {
         val spec = FloatingToolbarDefaults.backdropSpec(isDark)
-        val backdropShape = remember(cornerRadius, cornerWeight) { SquircleShape(cornerRadius, cornerWeight) }
-        remember(backdropProvider, spec, backdropShape) { backdropProvider.materialBackdrop(spec, backdropShape) }
+        // squircleSurface carves the silhouette after the ColorDodge edge pass; keeping the
+        // backdrop full-rect prevents dark fringes on anti-aliased edge pixels.
+        remember(backdropProvider, spec) { backdropProvider.materialBackdrop(spec, RectangleShape) }
     } else {
         null
     }
@@ -248,7 +259,6 @@ internal fun FloatingToolbarCapsule(
         }
     }
     val spotLight = rememberPopupSpotLight()
-    val squircleEnabled = isSquircleEnabled()
     val materialModifier = if (shaders != null) {
         Modifier
             // dispatchTouchEvent -> COUISpotLightEffectDrawable.onTouchEvent, observed only.
@@ -305,20 +315,19 @@ internal fun FloatingToolbarCapsule(
                         spec = CausticShadowSpec.Level3,
                         color = CausticColor2,
                         cornerRadius = cornerRadius,
-                        pageLuminance = causticLuminance(COUITheme.colorScheme.background),
+                        pageLuminance = causticLuminance(pageColor),
+                        shadowAttenuation = causticShadowAttenuation,
                     )
                 } else {
                     Modifier
                 },
             )
-            .then(backdropModifier ?: Modifier)
-            .squircleBackground(
+            .squircleSurface(
                 color = if (backdropModifier != null) Color.Transparent else color,
                 cornerRadius = cornerRadius,
                 weight = cornerWeight,
             )
-            // No offscreen layer lies between the fill (or backdrop) above and this draw, so the
-            // overlaid edge light lands on them rather than on an empty layer.
+            .then(backdropModifier ?: Modifier)
             .then(materialModifier),
     ) {
         content()

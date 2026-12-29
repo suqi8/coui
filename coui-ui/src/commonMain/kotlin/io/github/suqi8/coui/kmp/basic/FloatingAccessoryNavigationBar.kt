@@ -6,7 +6,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -35,15 +34,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import io.github.suqi8.coui.kmp.effect.CAUSTIC_DOWN_SHADOW_ATTENUATION
 import io.github.suqi8.coui.kmp.effect.COUIMaterialEffect
 import io.github.suqi8.coui.kmp.effect.CausticColor2
 import io.github.suqi8.coui.kmp.effect.CausticShadowSpec
@@ -62,6 +63,7 @@ import io.github.suqi8.coui.kmp.effect.FrameworkEdgeBlendMode
 import io.github.suqi8.coui.kmp.effect.FrameworkShadowBlendMode
 import io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled
 import io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop
+import io.github.suqi8.coui.kmp.effect.LocalMaterialPageColor
 import io.github.suqi8.coui.kmp.effect.ShadowEdgeShader
 import io.github.suqi8.coui.kmp.effect.SpotLightShader
 import io.github.suqi8.coui.kmp.effect.SpotLightState
@@ -75,6 +77,8 @@ import io.github.suqi8.coui.kmp.effect.splitFrameworkStroke
 import io.github.suqi8.coui.kmp.shader.RuntimeShader
 import io.github.suqi8.coui.kmp.shader.asBrush
 import io.github.suqi8.coui.kmp.shader.isRuntimeShaderSupported
+import io.github.suqi8.coui.kmp.squircle.squircleSurface
+import io.github.suqi8.coui.kmp.theme.COUIRoundCorner
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.utils.graphicsLayerWithOverflow
 import kotlinx.coroutines.coroutineScope
@@ -461,12 +465,16 @@ fun FloatingNavigationBarAccessory(
     shadowElevation: Dp = FloatingNavigationBarDefaults.ShadowElevation,
 ) {
     val isDark = COUITheme.colorScheme.isDark
+    val pageColor = LocalMaterialPageColor.current.takeOrElse { COUITheme.colorScheme.background }
+    val causticShadowAttenuation = if (shadowElevation > 0.dp) CAUSTIC_DOWN_SHADOW_ATTENUATION else 1f
     val interactionSource = remember { MutableInteractionSource() }
     val scope = rememberCoroutineScope()
     val backdropProvider = if (materialEffect) LocalMaterialBackdrop.current else null
     val backdropModifier = if (backdropProvider != null) {
         val spec = FloatingNavigationBarDefaults.backdropSpec(isDark)
-        remember(backdropProvider, spec) { backdropProvider.materialBackdrop(spec, CircleShape) }
+        // squircleSurface carves the circle after the ColorDodge edge pass; keeping the backdrop
+        // full-rect avoids dark fringes along the anti-aliased edge.
+        remember(backdropProvider, spec) { backdropProvider.materialBackdrop(spec, RectangleShape) }
     } else {
         Modifier
     }
@@ -505,15 +513,19 @@ fun FloatingNavigationBarAccessory(
                         spec = CausticShadowSpec.Level5,
                         color = CausticColor2,
                         cornerRadius = FloatingAccessoryNavigationBarDefaults.AccessorySize / 2,
-                        pageLuminance = causticLuminance(COUITheme.colorScheme.background),
+                        pageLuminance = causticLuminance(pageColor),
+                        shadowAttenuation = causticShadowAttenuation,
                     )
                 } else {
                     Modifier
                 },
             )
+            .squircleSurface(
+                color = fill,
+                cornerRadius = FloatingAccessoryNavigationBarDefaults.AccessorySize / 2,
+                weight = COUIRoundCorner.CircularWeight,
+            )
             .then(backdropModifier)
-            .clip(CircleShape)
-            .background(fill)
             .then(
                 if (shaders != null) {
                     Modifier
@@ -521,6 +533,10 @@ fun FloatingNavigationBarAccessory(
                             val radius = min(size.width, size.height) / 2f
                             configureFloatingNavigationBarEdge(shaders.first, size.width, size.height, radius, stroke)
                             configureFloatingNavigationBarEdge(shaders.second, size.width, size.height, radius, stroke)
+                            // COUIBottomFloatingAccessoryView.applySmoothCornerOutlineState uses weight 2.0f.
+                            val common = ShadowEdgeShader.commonArray(size.width, size.height, radius, COUIRoundCorner.CircularWeight)
+                            shaders.first.setFloatUniform("u_commonArray", common)
+                            shaders.second.setFloatUniform("u_commonArray", common)
                             splitFrameworkStroke(shadowPass = shaders.first, edgePass = shaders.second, contentLuminance = strokeContentLuminance)
                             val shadowBrush = shaders.first.asBrush()
                             val edgeBrush = shaders.second.asBrush()

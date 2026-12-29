@@ -35,7 +35,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -63,16 +65,22 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import io.github.suqi8.coui.kmp.effect.CAUSTIC_DOWN_SHADOW_ATTENUATION
+import io.github.suqi8.coui.kmp.effect.CausticColor2
+import io.github.suqi8.coui.kmp.effect.CausticShadowSpec
 import io.github.suqi8.coui.kmp.effect.FrameworkEdgeBlendMode
 import io.github.suqi8.coui.kmp.effect.FrameworkShadowBlendMode
 import io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled
 import io.github.suqi8.coui.kmp.effect.LocalMaterialBackdrop
+import io.github.suqi8.coui.kmp.effect.LocalMaterialPageColor
 import io.github.suqi8.coui.kmp.effect.MaterialBackdropSpec
 import io.github.suqi8.coui.kmp.effect.ShadowEdgeShader
 import io.github.suqi8.coui.kmp.effect.SpotLightShader
 import io.github.suqi8.coui.kmp.effect.SpotLightState
 import io.github.suqi8.coui.kmp.effect.SpotLightType
 import io.github.suqi8.coui.kmp.effect.TouchMotion
+import io.github.suqi8.coui.kmp.effect.causticLuminance
+import io.github.suqi8.coui.kmp.effect.causticShadow
 import io.github.suqi8.coui.kmp.effect.couiTouchMotion
 import io.github.suqi8.coui.kmp.effect.frameworkContentLuminance
 import io.github.suqi8.coui.kmp.effect.splitFrameworkStroke
@@ -208,8 +216,17 @@ private fun FloatingEditToolbarCapsule(
     val state = remember { FloatingEditToolbarState() }
     val scope = rememberCoroutineScope()
     val isDark = COUITheme.colorScheme.isDark
+    val squircleEnabled = isSquircleEnabled()
     val cornerRadius = FloatingEditToolbarDefaults.CornerRadius
-    val shape = remember { RoundedCornerShape(cornerRadius) }
+    val shape = remember(squircleEnabled) {
+        if (squircleEnabled) {
+            SquircleShape(cornerRadius, COUIRoundCorner.UnspecifiedWeight)
+        } else {
+            RoundedCornerShape(cornerRadius)
+        }
+    }
+    val pageColor = LocalMaterialPageColor.current.takeOrElse { COUITheme.colorScheme.background }
+    val causticShadowAttenuation = if (shadowElevation > 0.dp) CAUSTIC_DOWN_SHADOW_ATTENUATION else 1f
     // BaseBottomFloatingMenuView.updateBlurEffect: with the material the backdrop blur is the fill
     // and the background turns transparent; without a backdrop the opaque fill stays.
     val backdropProvider = if (materialEffect) LocalMaterialBackdrop.current else null
@@ -217,8 +234,9 @@ private fun FloatingEditToolbarCapsule(
     val strokeContentLuminance = frameworkContentLuminance(color, COUITheme.colorScheme.backgroundWithCard)
     val backdropModifier = if (backdropProvider != null) {
         val spec = FloatingEditToolbarDefaults.backdropSpec(isDark)
-        val backdropShape = remember { SquircleShape(cornerRadius, COUIRoundCorner.UnspecifiedWeight) }
-        remember(backdropProvider, spec, backdropShape) { backdropProvider.materialBackdrop(spec, backdropShape) }
+        // squircleSurface carves the silhouette after the ColorDodge edge pass; keeping the
+        // backdrop full-rect avoids dark fringes along the anti-aliased edge.
+        remember(backdropProvider, spec) { backdropProvider.materialBackdrop(spec, RectangleShape) }
     } else {
         Modifier
     }
@@ -234,7 +252,6 @@ private fun FloatingEditToolbarCapsule(
     val spotlight = remember { SpotLightState() }
     val stroke = if (isDark) FloatingNavigationBarStrokeDark else FloatingNavigationBarStrokeLight
     val spotType = SpotLightType.OpaqueMedium2
-    val squircleEnabled = isSquircleEnabled()
     // isMenuTouchFeedbackEnabled: no items, or at least one enabled item.
     val feedback = visible && state.touchFeedbackEnabled
 
@@ -242,6 +259,21 @@ private fun FloatingEditToolbarCapsule(
         content = {
             Box(
                 modifier = Modifier
+                    // BaseBottomFloatingMenuView: the caustic light (level 4, coui_caustic_color_2)
+                    // behind the capsule, outside its offscreen layer.
+                    .then(
+                        if (shaders != null) {
+                            Modifier.causticShadow(
+                                spec = CausticShadowSpec.Level4,
+                                color = CausticColor2,
+                                cornerRadius = cornerRadius,
+                                pageLuminance = causticLuminance(pageColor),
+                                shadowAttenuation = causticShadowAttenuation,
+                            )
+                        } else {
+                            Modifier
+                        },
+                    )
                     .squircleSurface(color = fill, cornerRadius = cornerRadius, weight = COUIRoundCorner.UnspecifiedWeight)
                     // Inside the surface's offscreen layer: the edge light below is overlaid on what
                     // lies beneath it in this layer, so the blurred backdrop has to be drawn here.
