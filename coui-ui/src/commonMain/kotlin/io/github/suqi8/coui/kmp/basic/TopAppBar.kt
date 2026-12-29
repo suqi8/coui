@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -88,15 +89,20 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastFirst
 import androidx.compose.ui.util.lerp
 import io.github.suqi8.coui.kmp.basic.TopAppBarState.Companion.Saver
+import io.github.suqi8.coui.kmp.effect.COUIMaterialEffect
 import io.github.suqi8.coui.kmp.effect.GestureHold
 import io.github.suqi8.coui.kmp.effect.LocalGestureHold
+import io.github.suqi8.coui.kmp.effect.LocalMaterialOffscreenBase
+import io.github.suqi8.coui.kmp.effect.LocalMaterialPageColor
 import io.github.suqi8.coui.kmp.effect.TouchMotion
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.utils.COUILayoutGrid
+import io.github.suqi8.coui.kmp.utils.layerOverflowInner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -1263,6 +1269,34 @@ private fun TopAppBarLayout(
     // The window height picks the responsive padding tier together with the bar width.
     val windowHeightPx = LocalWindowInfo.current.containerSize.height
 
+    // While the search transition fades the toolbar buttons offscreen, their glass material has no
+    // page beneath to blend with; laying down the bar colour first keeps the glass from turning
+    // grey, and growing their layer by ShadowOverflow keeps their drop shadow from being cut off.
+    val pageColor = LocalMaterialPageColor.current
+    val fallbackBaseColor = COUITheme.colorScheme.backgroundWithCard
+    val iconOffscreenBaseColor = remember(color, pageColor, fallbackBaseColor) {
+        when {
+            color.isSpecified && color.alpha >= 1f -> color
+            pageColor.isSpecified && pageColor.alpha >= 1f -> pageColor
+            else -> fallbackBaseColor
+        }
+    }
+    val parentOffscreenBase = LocalMaterialOffscreenBase.current
+    val iconOffscreenBase: (() -> Color)? = remember(searchState, iconOffscreenBaseColor, parentOffscreenBase) {
+        if (searchState == null) {
+            parentOffscreenBase
+        } else {
+            {
+                if (searchState.contentAlpha < 1f) {
+                    iconOffscreenBaseColor
+                } else {
+                    parentOffscreenBase?.invoke() ?: Color.Unspecified
+                }
+            }
+        }
+    }
+    val iconOverflow = if (searchState != null) COUIMaterialEffect.ShadowOverflow else 0.dp
+
     Layout(
         {
             // Backing layer: the condensed-light backdrop blur sits behind everything else in the
@@ -1278,8 +1312,16 @@ private fun TopAppBarLayout(
                     content = glow,
                 )
             }
-            Box(Modifier.layoutId("navigationIcon")) {
-                CompositionLocalProvider(LocalGestureHold provides gestureHold, content = navigationIcon)
+            Box(
+                Modifier
+                    .layoutId("navigationIcon")
+                    .layerOverflowInner(iconOverflow),
+            ) {
+                CompositionLocalProvider(
+                    LocalGestureHold provides gestureHold,
+                    LocalMaterialOffscreenBase provides iconOffscreenBase,
+                    content = navigationIcon,
+                )
             }
             // Collapsed title: only shown once the bar is fully collapsed; until then the
             // large title morphs into it. In fade mode the large title fades away instead, so
@@ -1300,8 +1342,16 @@ private fun TopAppBarLayout(
                     }
                 }
             }
-            Box(Modifier.layoutId("actionIcons")) {
-                CompositionLocalProvider(LocalGestureHold provides gestureHold, content = actions)
+            Box(
+                Modifier
+                    .layoutId("actionIcons")
+                    .layerOverflowInner(iconOverflow),
+            ) {
+                CompositionLocalProvider(
+                    LocalGestureHold provides gestureHold,
+                    LocalMaterialOffscreenBase provides iconOffscreenBase,
+                    content = actions,
+                )
             }
             // Expanded title: position and scale are driven by the collapse fraction in the
             // placement pass (CollapsingTextHelper SCALE mode).
@@ -1412,15 +1462,25 @@ private fun TopAppBarLayout(
                 },
             ),
     ) { measurables, constraints ->
+        val iconOverflowPx = iconOverflow.roundToPx()
+        val iconConstraints = constraints
+            .copy(minWidth = 0, minHeight = 0)
+            .offset(horizontal = 2 * iconOverflowPx, vertical = 2 * iconOverflowPx)
+
         val navigationIconPlaceable =
             measurables
                 .fastFirst { it.layoutId == "navigationIcon" }
-                .measure(constraints.copy(minWidth = 0, minHeight = 0))
+                .measure(iconConstraints)
 
         val actionIconsPlaceable =
             measurables
                 .fastFirst { it.layoutId == "actionIcons" }
-                .measure(constraints.copy(minWidth = 0, minHeight = 0))
+                .measure(iconConstraints)
+
+        val navigationIconWidth = (navigationIconPlaceable.width - 2 * iconOverflowPx).coerceAtLeast(0)
+        val navigationIconHeight = (navigationIconPlaceable.height - 2 * iconOverflowPx).coerceAtLeast(0)
+        val actionIconsWidth = (actionIconsPlaceable.width - 2 * iconOverflowPx).coerceAtLeast(0)
+        val actionIconsHeight = (actionIconsPlaceable.height - 2 * iconOverflowPx).coerceAtLeast(0)
 
         // The status bar inset the layout's top padding reserves above this content box (applied
         // regardless of defaultWindowInsetsPadding, which only covers the horizontal insets); the
@@ -1434,15 +1494,15 @@ private fun TopAppBarLayout(
 
         // Collapsed title bounds: start-aligned after the navigation icon; falls back to the
         // title margin on sides without an icon.
-        val hasNavigationIcon = navigationIconPlaceable.width > 0
-        val hasActions = actionIconsPlaceable.width > 0
+        val hasNavigationIcon = navigationIconWidth > 0
+        val hasActions = actionIconsWidth > 0
         val collapsedTitleX = if (hasNavigationIcon) {
-            navigationIconPaddingPx + navigationIconPlaceable.width + TopAppBarDefaults.NavigationIconGap.roundToPx()
+            navigationIconPaddingPx + navigationIconWidth + TopAppBarDefaults.NavigationIconGap.roundToPx()
         } else {
             titlePaddingPx
         }
         val collapsedTitleEnd = if (hasActions) {
-            constraints.maxWidth - actionIconPaddingPx - actionIconsPlaceable.width - TopAppBarDefaults.ActionIconGap.roundToPx()
+            constraints.maxWidth - actionIconPaddingPx - actionIconsWidth - TopAppBarDefaults.ActionIconGap.roundToPx()
         } else {
             constraints.maxWidth - titlePaddingPx
         }
@@ -1613,19 +1673,36 @@ private fun TopAppBarLayout(
             }
 
             // Navigation icon
-            navigationIconPlaceable.placeRelativeWithLayer(
-                x = navigationIconPaddingPx,
-                y = verticalCenter - navigationIconPlaceable.height / 2 + areaShift + toolbarShift,
-            ) {
-                alpha = searchAlpha
+            val navigationIconY = verticalCenter - navigationIconHeight / 2 + areaShift + toolbarShift
+            if (searchState == null) {
+                navigationIconPlaceable.placeRelative(
+                    x = navigationIconPaddingPx,
+                    y = navigationIconY,
+                )
+            } else {
+                navigationIconPlaceable.placeRelativeWithLayer(
+                    x = navigationIconPaddingPx - iconOverflowPx,
+                    y = navigationIconY - iconOverflowPx,
+                ) {
+                    alpha = searchAlpha
+                }
             }
 
             // Action icons
-            actionIconsPlaceable.placeRelativeWithLayer(
-                x = constraints.maxWidth - actionIconPaddingPx - actionIconsPlaceable.width,
-                y = verticalCenter - actionIconsPlaceable.height / 2 + areaShift + toolbarShift,
-            ) {
-                alpha = searchAlpha
+            val actionIconsX = constraints.maxWidth - actionIconPaddingPx - actionIconsWidth
+            val actionIconsY = verticalCenter - actionIconsHeight / 2 + areaShift + toolbarShift
+            if (searchState == null) {
+                actionIconsPlaceable.placeRelative(
+                    x = actionIconsX,
+                    y = actionIconsY,
+                )
+            } else {
+                actionIconsPlaceable.placeRelativeWithLayer(
+                    x = actionIconsX - iconOverflowPx,
+                    y = actionIconsY - iconOverflowPx,
+                ) {
+                    alpha = searchAlpha
+                }
             }
 
             // Subtitle (COUICollapsableAppBarLayout.adjustSubtitleIfNeed): rides the scroll 1:1,

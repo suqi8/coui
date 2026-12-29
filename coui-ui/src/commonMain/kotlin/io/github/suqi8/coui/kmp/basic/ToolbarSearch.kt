@@ -22,14 +22,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import io.github.suqi8.coui.kmp.effect.COUIMaterialEffect
+import io.github.suqi8.coui.kmp.effect.LocalMaterialOffscreenBase
+import io.github.suqi8.coui.kmp.effect.LocalMaterialPageColor
 import io.github.suqi8.coui.kmp.effect.TouchMotion
+import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.utils.graphicsLayerWithOverflow
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -176,8 +180,26 @@ fun ToolbarSearchAnchor(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    // While the toolbar icons fade offscreen, their glass material has no bar beneath to blend
+    // with; laying down the page colour first keeps the glass from turning grey, and the overflow
+    // layer on each item keeps its drop shadow from being cut off.
+    val pageColor = LocalMaterialPageColor.current
+    val fallbackBaseColor = COUITheme.colorScheme.backgroundWithCard
+    val offscreenBaseColor = remember(pageColor, fallbackBaseColor) {
+        if (pageColor.isSpecified && pageColor.alpha >= 1f) pageColor else fallbackBaseColor
+    }
+    val parentOffscreenBase = LocalMaterialOffscreenBase.current
+    val offscreenBase: () -> Color = remember(state, offscreenBaseColor, parentOffscreenBase) {
+        {
+            if (state.toolbarAlpha() < 1f) {
+                offscreenBaseColor
+            } else {
+                parentOffscreenBase?.invoke() ?: Color.Unspecified
+            }
+        }
+    }
     Box(modifier = modifier.fillMaxWidth()) {
-        content()
+        CompositionLocalProvider(LocalMaterialOffscreenBase provides offscreenBase, content = content)
     }
 }
 
@@ -200,16 +222,14 @@ fun Modifier.toolbarSearchEntry(state: ToolbarSearchState): Modifier = this
             }
         }
     }
-    // The layer reaches past a material icon button so its shadow is not cut off. The fade is
-    // applied to each draw instead of an offscreen copy, so the button's glass keeps blending with
-    // the bar beneath it rather than turning grey on the empty layer.
+    // The fade renders the icon offscreen: the layer reaches past a material icon button so its
+    // shadow is not cut off, and ToolbarSearchAnchor supplies the glass offscreen base colour.
     .graphicsLayerWithOverflow(COUIMaterialEffect.ShadowOverflow) {
         val scale = state.toolbarScale()
         scaleX = scale
         scaleY = scale
         // The fade path leaves the icon to fade with the other toolbar children.
         alpha = if (state.barVisible && !state.fade) 0f else state.toolbarAlpha()
-        compositingStrategy = CompositingStrategy.ModulateAlpha
     }
 
 /**
@@ -223,9 +243,6 @@ fun Modifier.toolbarSearchItem(state: ToolbarSearchState): Modifier = this.graph
     scaleX = scale
     scaleY = scale
     alpha = state.toolbarAlpha()
-    // Applied per draw, not through an offscreen copy, so a material icon button's glass keeps
-    // blending with the bar beneath it instead of turning grey.
-    compositingStrategy = CompositingStrategy.ModulateAlpha
 }
 
 /**
