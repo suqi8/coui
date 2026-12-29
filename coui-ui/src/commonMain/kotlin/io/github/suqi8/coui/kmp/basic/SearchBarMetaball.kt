@@ -36,6 +36,8 @@ import kotlin.math.roundToInt
  * @property onFadeChange told by the [InputField] whether its capsule goes without the glass
  *   material: `showInToolBar` / `hideInToolBar` only run the icon expansion when `isBlurEnable()`,
  *   and otherwise fade the whole bar in over the toolbar (`mFadeInFadeOutAnimation`).
+ * @property onCapsuleReady told by the [SearchBar] once its icon-expansion geometry is measured and
+ *   ready to draw, so the toolbar search icon stays visible until the capsule takes over.
  */
 @Stable
 internal class SearchBarIconExpand(
@@ -44,6 +46,7 @@ internal class SearchBarIconExpand(
     val interactive: () -> Boolean,
     val touchMotionEnabled: () -> Boolean,
     val onFadeChange: (Boolean) -> Unit,
+    val onCapsuleReady: (Boolean) -> Unit = {},
 )
 
 internal val LocalSearchBarIconExpand = staticCompositionLocalOf<SearchBarIconExpand?> { null }
@@ -53,8 +56,8 @@ internal val LocalSearchBarIconExpand = staticCompositionLocalOf<SearchBarIconEx
  * material (`COUISearchBar.setBallChain` only chains blurred material views) and its fallback fill.
  */
 @Stable
-internal class SearchBarCapsuleInfo {
-    var material by mutableStateOf(false)
+internal class SearchBarCapsuleInfo(initialMaterial: Boolean = false) {
+    var material by mutableStateOf(initialMaterial)
     var fallbackColor by mutableStateOf(Color.Unspecified)
 
     /**
@@ -99,9 +102,6 @@ internal class SearchBarGeometry {
 
     /** The action slot's origin within the row. */
     var actionSlotOrigin = Offset.Zero
-
-    /** The width the action slot claims in the row this frame, in pixels; written while measuring. */
-    var actionSlotWidth = 0
 
     /** The action button's untransformed bounds within the row. */
     val actionRect: Rect get() = actionLocalRect.translate(actionSlotOrigin)

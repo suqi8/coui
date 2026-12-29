@@ -20,12 +20,13 @@ import io.github.suqi8.coui.kmp.basic.SearchBarType
 On ColorOS 17 the search capsule and the cancel button are both glass capsules with the top-bar
 material (filtered backdrop, shadow, edge lighting, touch spotlight and press/drag motion), falling
 back to the opaque bar colour (`#FAFAFA` light, `#1E1E1E` dark) where the blend modes are missing.
-Entering and leaving the edit state runs on a spring (response 0.5, bounce 0.25): the capsule
+Entering and leaving the edit state runs on the COUI 17 OliveLink spring (response 0.6, bounce 0.3): the capsule
 narrows while the cancel button grows in from half size, the two merging like metaballs while
 they move, and on the way back the capsule overshoots its normal width by a few pixels before it
 settles. Until those springs settle the cancel button takes no press scale or drag deformation.
 The expanded `content` (the search results) fades in on a response 0.35 spring and drops out on a
-response 0.1 one, as the ColorOS 17 settings search brings its results in and out. Pressing or
+response 0.1 one, paired with a matching response 0.35 vertical expand/collapse so inline results
+do not snap the surrounding layout. Pressing or
 dragging the capsule scales and stretches it and lights a touch spotlight, the clear button
 included (which also shows its own 18dp circular press highlight); a gesture that starts on another
 clickable element inside it (your own icon buttons) leaves the capsule still and dark.
@@ -301,8 +302,8 @@ InputField(
 `outerPrimaryButton` and `outerSecondaryButton` are 40dp buttons 12dp after the capsule, typically
 an `IconButton` (COUI `setOuterPrimaryButton` / `setOuterSecondaryButton`). On the default
 `SearchBarType.Instant` bar an outer button is shown only while it is the only one; it fades out
-and shrinks to 0.8 with a blur as the bar expands and the capsule takes its place, and grows back
-from 0.5 on a response 0.4 / bounce 0.3 spring.
+and shrinks to 0.5 with a blur as the bar expands and the capsule takes its place, and grows back
+from 0.5 on the response 0.6 / bounce 0.3 spring.
 
 ```kotlin
 SearchBar(

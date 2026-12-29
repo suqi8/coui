@@ -287,6 +287,14 @@ internal object ShadowEdgeShader {
 
             float lineAlpha = clamp(lineNearAlpha + lineFarAlpha, 0., 1.);
 
+            if (u_framework > 2.5) {
+                // Offscreen layer with a known uniform panel fill (luminance in u_edgeLift):
+                // min(1, c * (1 + k)) - c added with BlendMode.Plus and alpha 0, avoiding
+                // ColorDodge's alpha inflation on anti-aliased transparent edges.
+                vec3 k = lineAlpha * (2.0 * uRectLineColor - 1.0);
+                vec3 delta = clamp(vec3(u_edgeLift) * k, vec3(0.0), vec3(1.0 - u_edgeLift));
+                return vec4(delta, 0.0);
+            }
             if (u_framework > 1.5) {
                 // blendEdge mixes the shadowed colour towards a line colour built from rawColor, the
                 // content before the inner shadow: under the line the shadow keeps (1 - lineAlpha)

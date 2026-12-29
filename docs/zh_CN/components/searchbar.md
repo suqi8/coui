@@ -17,9 +17,8 @@ import io.github.suqi8.coui.kmp.basic.SearchBarType
 
 在 ColorOS 17 上，搜索胶囊与取消按钮都是带顶栏材质的玻璃胶囊（背景滤色、阴影、边缘光、触摸聚光与按压/拖拽动效）；
 平台不支持所需混合模式时回退为不透明的栏颜色（浅色 `#FAFAFA`，深色 `#1E1E1E`）。进入与退出编辑态使用弹簧动画
-（response 0.5，bounce 0.25）：胶囊收窄的同时，取消按钮从半尺寸放大淡入，两者运动中像融球一样粘连；退出时胶囊会先略微超出原宽度几个像素再回弹到位。
-这些弹簧结束之前，取消按钮不做按压缩放与拖拽形变。展开时的 `content`（搜索结果）以 response 0.35 的弹簧淡入、以 response 0.1 的弹簧迅速淡出，
-与 ColorOS 17 设置搜索的结果面板一致。按压或拖拽胶囊会让它缩放与形变；清除按钮同样会带动胶囊并点亮触摸聚光（自身还有 18dp 的圆形按压高亮）；
+（response 0.6，bounce 0.3，COUI 17 OliveLink 预设）：胶囊收窄的同时，取消按钮从半尺寸放大淡入，两者运动中像融球一样粘连；退出时胶囊会先略微超出原宽度几个像素再回弹到位。
+这些弹簧结束之前，取消按钮不做按压缩放与拖拽形变。展开时的 `content`（搜索结果）以 response 0.35 的弹簧淡入、以 response 0.1 的弹簧迅速淡出，并配合同节奏的纵向展开/收起（response 0.35，无回弹）避免内联结果区高度突兀跳变。按压或拖拽胶囊会让它缩放与形变；清除按钮同样会带动胶囊并点亮触摸聚光（自身还有 18dp 的圆形按压高亮）；
 从胶囊内其他可点击元素（自定义图标按钮）开始的手势不会带动胶囊，也不会点亮聚光。
 
 ## 基本用法
@@ -286,7 +285,7 @@ InputField(
 
 `outerPrimaryButton` 与 `outerSecondaryButton` 是胶囊后 12dp 处的 40dp 按钮，通常传 `IconButton`（COUI
 `setOuterPrimaryButton` / `setOuterSecondaryButton`）。默认的 `SearchBarType.Instant` 形态只在仅设置了一个外部按钮时显示它；
-展开时它淡出、缩小到 0.8 并模糊，胶囊占据其位置；收起时以 response 0.4 / bounce 0.3 的弹簧从 0.5 放大回来。
+展开时它淡出、缩小到 0.5 并模糊，胶囊占据其位置；收起时以 response 0.6 / bounce 0.3 的弹簧从 0.5 放大回来。
 
 ```kotlin
 SearchBar(

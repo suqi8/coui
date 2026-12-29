@@ -41,6 +41,7 @@ import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.utils.layerOverflow
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.min
 
 /**
@@ -193,6 +194,8 @@ object COUIMaterialEffect {
                 val shadowPass = shaders?.first
                 var shadowBrush: Brush? = null
                 var edgeBrush: Brush? = null
+                var edgeOffscreen = false
+                var edgeOffscreenLum = Float.NaN
                 if (shadowPass != null && edgePass != null) {
                     configureShadowEdge(shadowPass, size.width, size.height, radius, isDark)
                     configureShadowEdge(edgePass, size.width, size.height, radius, isDark)
@@ -202,20 +205,46 @@ object COUIMaterialEffect {
                 }
 
                 onDrawWithContent {
+                    val base = offscreenBase?.invoke() ?: Color.Unspecified
+                    val useOffscreen = base.isSpecified && blendSupported
+                    val offscreenFill = if (useOffscreen) topBarFilteredFill(base, isDark) else Color.Unspecified
+                    if (edgePass != null) {
+                        if (useOffscreen) {
+                            val lum = 0.2126f * offscreenFill.red + 0.7152f * offscreenFill.green + 0.0722f * offscreenFill.blue
+                            if (!edgeOffscreen || lum != edgeOffscreenLum) {
+                                edgePass.setFloatUniform("u_framework", 3f)
+                                edgePass.setFloatUniform("u_edgeLift", lum)
+                                edgeBrush = edgePass.asBrush()
+                                edgeOffscreen = true
+                                edgeOffscreenLum = lum
+                            }
+                        } else if (edgeOffscreen) {
+                            edgePass.setFloatUniform("u_framework", 1f)
+                            edgeBrush = edgePass.asBrush()
+                            edgeOffscreen = false
+                            edgeOffscreenLum = Float.NaN
+                        }
+                    }
+
                     clipPath(outline) {
-                        // Inside an offscreen ancestor layer the filters need the page beneath.
-                        val base = offscreenBase?.invoke() ?: Color.Unspecified
-                        if (base.isSpecified) drawRect(base)
-                        if (blendSupported) {
-                            if (isDark) {
+                        // Inside an offscreen ancestor layer the filters have no page beneath to
+                        // blend with, and blending ColorDodge/Luminosity over an anti-aliased
+                        // clipPath leaks dark src*(1-da) pixels around the perimeter; fold the
+                        // filters analytically into one SrcOver fill over the known page colour.
+                        when {
+                            !blendSupported -> drawRect(fallbackFill)
+
+                            useOffscreen -> drawRect(offscreenFill)
+
+                            isDark -> {
                                 drawRect(FilterDark1, blendMode = BlendMode.SrcOver)
                                 drawRect(FilterDark2, blendMode = BlendMode.Overlay)
-                            } else {
+                            }
+
+                            else -> {
                                 drawRect(FilterLight1, blendMode = BlendMode.ColorDodge)
                                 drawRect(FilterLight2, blendMode = BlendMode.Luminosity)
                             }
-                        } else {
-                            drawRect(fallbackFill)
                         }
 
                         val glow = spotlight.progress.value
@@ -237,10 +266,13 @@ object COUIMaterialEffect {
 
                         val hover = hoverProgress.value
                         if (hover > 0f) drawRect(hoverMaskColor, alpha = hover.coerceIn(0f, 1f))
+                        if (useOffscreen && edgeBrush != null) {
+                            drawRect(edgeBrush, blendMode = FrameworkShadowBlendMode)
+                        }
                     }
                     // The edge shader carries its own SDF mask. The inner shadow is added, the edge
                     // light colour-dodged into what lies beneath it (libhwui blendShadowColor / blendEdge).
-                    if (edgeBrush != null) drawRect(edgeBrush, blendMode = FrameworkEdgeBlendMode)
+                    if (!useOffscreen && edgeBrush != null) drawRect(edgeBrush, blendMode = FrameworkEdgeBlendMode)
                     if (shadowBrush != null) drawRect(shadowBrush, blendMode = FrameworkShadowBlendMode)
                     drawContent()
                 }
@@ -318,6 +350,64 @@ object COUIMaterialEffect {
             isCapsule = isCapsule,
             params = params,
             framework = true,
+        )
+    }
+
+    /**
+     * The analytical result of applying the TYPE_FRAMEWORK_TOP_BAR colour filters over an opaque
+     * [page] colour: light `#66333333` COLOR_DODGE + `#99F5F5F5` LUMINOSITY, dark `#CC262626`
+     * SRC_OVER + `#B37F7F7F` OVERLAY. Used inside offscreen layers so the anti-aliased outline edge
+     * does not bleed dark filter pixels onto transparent buffer neighbours.
+     */
+    internal fun topBarFilteredFill(page: Color, isDark: Boolean): Color {
+        if (isDark) {
+            val a1 = FilterDark1.alpha
+            val s1 = FilterDark1.red
+            val r1 = page.red * (1f - a1) + s1 * a1
+            val g1 = page.green * (1f - a1) + s1 * a1
+            val b1 = page.blue * (1f - a1) + s1 * a1
+            val a2 = FilterDark2.alpha
+            val s2 = FilterDark2.red
+            fun overlay(d: Float): Float = if (d < 0.5f) 2f * s2 * d else 1f - 2f * (1f - s2) * (1f - d)
+            return Color(
+                red = (r1 + (overlay(r1) - r1) * a2).coerceIn(0f, 1f),
+                green = (g1 + (overlay(g1) - g1) * a2).coerceIn(0f, 1f),
+                blue = (b1 + (overlay(b1) - b1) * a2).coerceIn(0f, 1f),
+                alpha = 1f,
+            )
+        }
+        val a1 = FilterLight1.alpha
+        val invS1 = 1f - FilterLight1.red
+        fun dodge(d: Float): Float = d + (min(1f, d / invS1) - d) * a1
+        val r1 = dodge(page.red)
+        val g1 = dodge(page.green)
+        val b1 = dodge(page.blue)
+        val a2 = FilterLight2.alpha
+        val targetLum = FilterLight2.red
+        val delta = targetLum - (0.30f * r1 + 0.59f * g1 + 0.11f * b1)
+        var lr = r1 + delta
+        var lg = g1 + delta
+        var lb = b1 + delta
+        val lum = 0.30f * lr + 0.59f * lg + 0.11f * lb
+        val minC = min(lr, min(lg, lb))
+        val maxC = max(lr, max(lg, lb))
+        if (minC < 0f && lum != minC) {
+            val t = lum / (lum - minC)
+            lr = lum + (lr - lum) * t
+            lg = lum + (lg - lum) * t
+            lb = lum + (lb - lum) * t
+        }
+        if (maxC > 1f && maxC != lum) {
+            val t = (1f - lum) / (maxC - lum)
+            lr = lum + (lr - lum) * t
+            lg = lum + (lg - lum) * t
+            lb = lum + (lb - lum) * t
+        }
+        return Color(
+            red = (r1 + (lr.coerceIn(0f, 1f) - r1) * a2).coerceIn(0f, 1f),
+            green = (g1 + (lg.coerceIn(0f, 1f) - g1) * a2).coerceIn(0f, 1f),
+            blue = (b1 + (lb.coerceIn(0f, 1f) - b1) * a2).coerceIn(0f, 1f),
+            alpha = 1f,
         )
     }
 

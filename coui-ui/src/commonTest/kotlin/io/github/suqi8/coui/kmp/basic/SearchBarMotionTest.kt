@@ -50,8 +50,8 @@ class SearchBarMotionTest {
         assertEquals(1f, collapseCurve.first(), 1e-4f)
         assertEquals(0f, collapseCurve.last(), 2e-3f)
         val lowest = collapseCurve.min()
-        // Bounce 0.25 (damping 0.75) undershoots by e^(-pi * 0.75 / sqrt(1 - 0.75^2)), about 2.8%.
-        assertTrue(lowest < 0f && lowest > -0.04f, "undershoot $lowest")
+        // Bounce 0.3 (damping 0.7) undershoots by e^(-pi * 0.7 / sqrt(1 - 0.7^2)), about 4.6%.
+        assertTrue(lowest < 0f && lowest > -0.06f, "undershoot $lowest")
     }
 
     @Test
@@ -99,10 +99,22 @@ class SearchBarMotionTest {
     }
 
     @Test
+    fun actionOffset_retractsBehindCapsuleWhenOuterButtonIsPresent() {
+        assertEquals(20f, searchBarActionOffsetPx(actionReachPx = 216, outerReachPx = 0), 1e-6f)
+        // With a 52dp outer slot (156px at 3x) narrower than the 72dp action slot (216px),
+        // mFunctionalButtonOffsetX = 20 - 156 = -136px, pulling Cancel left behind the capsule.
+        assertEquals(-136f, searchBarActionOffsetPx(actionReachPx = 216, outerReachPx = 156), 1e-6f)
+        // When the outer slot is wider than the action slot, max(maxW, minW) picks minW.
+        assertEquals(-100f, searchBarActionOffsetPx(actionReachPx = 120, outerReachPx = 156), 1e-6f)
+        val collapsedWithOuter = searchBarActionFrame(0f, blurred = true, offsetPx = -136f)
+        assertEquals(-136f, collapsedWithOuter.translationPx, 1e-6f)
+    }
+
+    @Test
     fun collapseUndershoot_carriesTheCapsulePastItsNormalWidth() {
         // doWidthChangedAnimate: right = left + max + (min - max) * p, so below 0 the capsule is wider
         // than at rest by (gap + button) * -p. For a 12dp gap and a 60dp cancel button at 3x density
-        // (216px) the bounce-0.25 undershoot opens a few pixels, well inside the 20px COUI lays the
+        // (216px) the bounce-0.3 undershoot opens ~10px, well inside the 20px COUI lays the
         // background out wider by.
         val reachPx = 216f
         val overshootPx = reachPx * -collapseCurve.min()

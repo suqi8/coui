@@ -83,6 +83,13 @@ class ToolbarSearchState(initiallyExpanded: Boolean = false) {
      */
     internal var fade by mutableStateOf(false)
 
+    /**
+     * Whether the expanding [SearchBar] capsule has measured its start offset and is drawing.
+     * Defaults to `true` so callers that host custom content inside [ToolbarFloatingSearchBar]
+     * still hide the entry icon immediately.
+     */
+    internal var capsuleReady by mutableStateOf(true)
+
     /** The toolbar search icon's bounds in root pixels, [Rect.Zero] until measured. */
     internal var entryBoundsInRoot by mutableStateOf(Rect.Zero)
 
@@ -228,8 +235,9 @@ fun Modifier.toolbarSearchEntry(state: ToolbarSearchState): Modifier = this
         val scale = state.toolbarScale()
         scaleX = scale
         scaleY = scale
-        // The fade path leaves the icon to fade with the other toolbar children.
-        alpha = if (state.barVisible && !state.fade) 0f else state.toolbarAlpha()
+        // The fade path leaves the icon to fade with the other toolbar children; the icon-expand
+        // path keeps the entry visible until the expanding capsule has measured its start offset.
+        alpha = if (state.barVisible && !state.fade && state.capsuleReady) 0f else state.toolbarAlpha()
     }
 
 /**
@@ -282,6 +290,7 @@ fun ToolbarFloatingSearchBar(
             // mIconExpandAnimation (or mFadeInFadeOutAnimation) end listener turns it back on.
             touchMotionEnabled = { state.expanded && !state.iconExpandProgress.isRunning },
             onFadeChange = { state.fade = it },
+            onCapsuleReady = { state.capsuleReady = it },
         )
     }
     var barOrigin by remember { mutableStateOf(Offset.Zero) }

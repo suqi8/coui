@@ -103,7 +103,7 @@ internal fun MaterialStage(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp)),
+            .then(if (overImage) Modifier.clip(RoundedCornerShape(16.dp)) else Modifier),
     ) {
         if (overImage) {
             Image(

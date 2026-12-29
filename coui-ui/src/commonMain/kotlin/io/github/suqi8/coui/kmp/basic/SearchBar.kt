@@ -7,9 +7,13 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -39,6 +43,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -49,6 +54,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,7 +74,9 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.isSupported
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
@@ -104,12 +112,14 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.zIndex
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
@@ -117,6 +127,7 @@ import io.github.suqi8.coui.kmp.effect.COUIMaterialEffect
 import io.github.suqi8.coui.kmp.effect.COUIMaterialEffect.materialPanel
 import io.github.suqi8.coui.kmp.effect.LocalCOUIMaterialEffectEnabled
 import io.github.suqi8.coui.kmp.effect.LocalMaterialOffscreenBase
+import io.github.suqi8.coui.kmp.effect.LocalMaterialPageColor
 import io.github.suqi8.coui.kmp.effect.TouchMotion
 import io.github.suqi8.coui.kmp.icon.COUIIcons
 import io.github.suqi8.coui.kmp.icon.basic.Search
@@ -135,8 +146,11 @@ import io.github.suqi8.coui.kmp.utils.hasFocusReassignBug
 import io.github.suqi8.coui.kmp.utils.layerOverflowInner
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlin.math.PI
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
@@ -157,8 +171,8 @@ import kotlin.math.roundToInt
  *   `setNavigationViewDrawable`). COUI lays it out for a [SearchBarType.NonInstant] bar only.
  * @param outerPrimaryButton a 40dp button 12dp after the capsule, typically an [IconButton] (COUI
  *   `setOuterPrimaryButton`). A [SearchBarType.Instant] bar shows an outer button only while it is
- *   the only one set; it fades out (alpha 1 to 0, scale 1 to 0.8, blurring) as the bar expands, on
- *   its own spring back (response 0.4, bounce 0.3, growing from 0.5).
+ *   the only one set; it fades out (alpha 1 to 0, scale 1 to 0.5, blurring) as the bar expands and
+ *   grows back from 0.5 on the COUI 17 OliveLink spring (response 0.6, bounce 0.3).
  * @param outerSecondaryButton a second outer button after [outerPrimaryButton] (COUI
  *   `setOuterSecondaryButton`), see [outerPrimaryButton].
  * @param outsideEndAction the functional button shown while the bar is expanded, typically a
@@ -170,8 +184,8 @@ import kotlin.math.roundToInt
  *   it moves inside the capsule, after a 1dp x 16dp divider.
  * @param content the content to be shown when the [SearchBar] is expanded, typically the search
  *   results. It fades in on a response 0.35 spring and drops out on a response 0.1 one, both
- *   without bounce, as the ColorOS 17 settings search brings its results panel in and out
- *   (`mSearchResultSpringForce`).
+ *   without bounce, paired with a matching response 0.35 vertical expand/collapse so inline
+ *   results do not snap the surrounding layout height.
  */
 @Composable
 fun SearchBar(
@@ -190,7 +204,8 @@ fun SearchBar(
     val currentOnExpandedChange by rememberUpdatedState(onExpandedChange)
     val navigationEventState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
     val iconExpand = LocalSearchBarIconExpand.current
-    val capsuleInfo = remember { SearchBarCapsuleInfo() }
+    val defaultMaterial = LocalCOUIMaterialEffectEnabled.current
+    val capsuleInfo = remember { SearchBarCapsuleInfo(initialMaterial = defaultMaterial) }
     val geometry = remember { SearchBarGeometry() }
     val barLayoutDirection = LocalLayoutDirection.current
     val windowHeight = LocalWindowInfo.current.containerDpSize.height
@@ -199,12 +214,21 @@ fun SearchBar(
     val expandMotion = if (capsuleInfo.material) iconExpand else null
     val fadeExpand = iconExpand != null && !capsuleInfo.material
 
-    // COUI 17 COUISearchBar: the capsule width (mStateChangedAnimation) and the functional button
-    // (mFunBtnSpringAnimation) run on response 0.5 / bounce 0.25 springs, both in
-    // StateChangedToEditParamsHigh and StateChangedToNormalParamsHigh. They start together with
-    // the same force, so one progress drives both. Expanded out of a toolbar icon
-    // (showInToolBar), the bar is laid out in its edit state for the whole icon expansion instead,
-    // and a non-instant bar changes state without animation (changeStateImmediately).
+    DisposableEffect(expandMotion) {
+        if (expandMotion != null) {
+            expandMotion.onCapsuleReady(!geometry.rowRootX.isNaN() && !geometry.inputRect.isEmpty)
+        }
+        onDispose {
+            expandMotion?.onCapsuleReady(true)
+        }
+    }
+
+    // COUI 17 COUISearchBar (OlivelinkDefault): the capsule width (mStateChangedAnimation) and the
+    // functional button (mFunBtnSpringAnimation) run on response 0.6 / bounce 0.3 springs, both in
+    // olivelink.StateChangedToEditParamsHigh and olivelink.StateChangedToNormalParamsHigh. They
+    // start together with the same force, so one progress drives both. Expanded out of a toolbar
+    // icon (showInToolBar), the bar is laid out in its edit state for the whole icon expansion
+    // instead, and a non-instant bar changes state without animation (changeStateImmediately).
     val progress = remember { Animatable(if (expanded || iconExpand != null) 1f else 0f) }
     // mOuterBtnSpringAnimation: the outer buttons run on their own spring, whose force and scale
     // depend on the direction.
@@ -233,20 +257,50 @@ fun SearchBar(
     val outsideAction = if (nonInstant) null else outsideEndAction
     // A non-instant bar hands its functional button to the capsule, shown while expanded.
     val innerAction = if (nonInstant && expanded) outsideEndAction else null
-    val actionInMotion by remember { derivedStateOf { progress.value != 0f } }
-    val actionShown = outsideAction != null && (expanded || actionInMotion)
+    // getOuterButtonCount() == 1: an instant bar lays an outer button out only alone.
+    val instantOuterButton = when {
+        nonInstant -> null
+        outerSecondaryButton == null -> outerPrimaryButton
+        outerPrimaryButton == null -> outerSecondaryButton
+        else -> null
+    }
+    val hasInstantOuter = instantOuterButton != null
+    val outerReachPx = with(LocalDensity.current) {
+        if (hasInstantOuter) {
+            SearchBarDefaults.OuterButtonSize.roundToPx() + SearchBarDefaults.OuterButtonGap.roundToPx()
+        } else {
+            0
+        }
+    }
+    val outerShown by remember(hasInstantOuter) { derivedStateOf { hasInstantOuter && outerProgress.value != 1f } }
+    // Keep the action mounted while collapsing only until progress crosses 0, so the invisible
+    // button does not linger through the spring's undershoot and intercept taps.
+    var actionVisible by remember { mutableStateOf(expanded || iconExpand != null) }
+    if ((expanded || iconExpand != null) && !actionVisible) actionVisible = true
+    LaunchedEffect(expanded, iconExpand != null) {
+        if (!expanded && iconExpand == null && actionVisible) {
+            snapshotFlow { progress.value <= 0f }.first { it }
+            actionVisible = false
+        }
+    }
+    val actionShown = outsideAction != null && (expanded || iconExpand != null || actionVisible)
     // The InputField keeps its edit frame's measure stable while the capsule changes width with this
     // progress (SearchBarBackgroundView.updateEditFrameClip).
     val stateProgressReader: () -> Float = remember { { progress.value } }
     val capsuleResizes = outsideAction != null && iconExpand == null
     SideEffect {
         capsuleInfo.stateProgress = if (capsuleResizes) stateProgressReader else null
+        capsuleInfo.outerReachPx = outerReachPx
     }
 
     // The blur and fade layers below render the capsule and the buttons offscreen, where their glass
     // material has no page beneath to blend with; while one is in effect the material lays down the
     // page colour the bar sits on first, so the glass keeps its resting look instead of turning grey.
-    val offscreenBaseColor = COUITheme.colorScheme.backgroundWithCard
+    val pageColor = LocalMaterialPageColor.current
+    val fallbackBaseColor = COUITheme.colorScheme.backgroundWithCard
+    val offscreenBaseColor = remember(pageColor, fallbackBaseColor) {
+        if (pageColor.isSpecified && pageColor.alpha >= 1f) pageColor else fallbackBaseColor
+    }
     val capsuleOffscreenBase: () -> Color = remember(expandMotion, offscreenBaseColor) {
         {
             val p = expandMotion?.progress()
@@ -276,12 +330,15 @@ fun SearchBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .searchBarHorizontalPadding(insideMargin.width, windowHeight, capsuleInfo)
-                .onGloballyPositioned { geometry.rowRootX = it.positionInRoot().x }
+                .onGloballyPositioned {
+                    geometry.rowRootX = it.positionInRoot().x
+                    expandMotion?.onCapsuleReady(!geometry.rowRootX.isNaN() && !geometry.inputRect.isEmpty)
+                }
                 .then(
                     if (fadeExpand) {
                         // mFadeInFadeOutAnimation: setAlpha2Child(this, p).
                         Modifier.graphicsLayerWithOverflow(COUIMaterialEffect.ShadowOverflow) {
-                            alpha = (iconExpand?.progress() ?: 1f).coerceIn(0f, 1f)
+                            alpha = iconExpand.progress().coerceIn(0f, 1f)
                         }
                     } else {
                         Modifier
@@ -320,7 +377,14 @@ fun SearchBar(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .onPlaced { geometry.inputRect = Rect(it.positionInParent(), it.size.toSize()) }
+                    // startAnimateToEditState: bringChildToFront(mFunctionalButton) then
+                    // bringChildToFront(mSearchBarBackgroundView), so the capsule stays in front
+                    // of both the receding action and the outer button.
+                    .zIndex(1f)
+                    .onPlaced {
+                        geometry.inputRect = Rect(it.positionInParent(), it.size.toSize())
+                        expandMotion?.onCapsuleReady(!geometry.rowRootX.isNaN() && !geometry.inputRect.isEmpty)
+                    }
                     .then(
                         if (outsideAction != null && iconExpand == null) {
                             // doWidthChangedAnimate: the capsule's end edge rides the state spring
@@ -390,61 +454,6 @@ fun SearchBar(
                     }
                 }
             }
-            // getOuterButtonCount() == 1: an instant bar lays an outer button out only alone.
-            val instantOuterButton = when {
-                nonInstant -> null
-                outerSecondaryButton == null -> outerPrimaryButton
-                outerPrimaryButton == null -> outerSecondaryButton
-                else -> null
-            }
-            SideEffect {
-                if (instantOuterButton == null) capsuleInfo.outerReachPx = 0
-            }
-            if (instantOuterButton != null) {
-                val outerShown by remember { derivedStateOf { outerProgress.value != 1f } }
-                if (outerShown) {
-                    val outerOverflow = COUIMaterialEffect.ShadowOverflow
-                    Box(
-                        modifier = Modifier
-                            .layout { measurable, constraints ->
-                                val overflow = outerOverflow.roundToPx()
-                                val size = SearchBarDefaults.OuterButtonSize.roundToPx()
-                                val placeable = measurable.measure(Constraints.fixed(size + 2 * overflow, size + 2 * overflow))
-                                // measureBackground: the capsule spans from its normal width (beside
-                                // gap + outer button) to its edit width (beside gap + functional
-                                // button) on the state spring; this slot gives up the outer share.
-                                val fraction = 1f - progress.value
-                                val reach = size + SearchBarDefaults.OuterButtonGap.roundToPx()
-                                capsuleInfo.outerReachPx = reach
-                                val width = (reach * fraction).roundToInt().coerceAtLeast(0)
-                                layout(width, size) {
-                                    // layoutOuterButtonBackToNormal: the button keeps its normal-state
-                                    // place against the end edge, over the action slot growing beside it.
-                                    val actionWidth = if (actionShown) geometry.actionSlotWidth else 0
-                                    placeable.placeRelativeWithLayer(width + actionWidth - size - overflow, -overflow) {
-                                        // mOuterBtnSpringAnimation listener: alpha 1 - q, scale from 1
-                                        // toward the end scale (0.8 to edit) or from the init scale
-                                        // (0.5 to normal), blurring 30px * q.
-                                        val q = outerProgress.value
-                                        val init = if (outerToEdit) OuterToEditEndScale else OuterToNormalInitScale
-                                        val scale = init + (1f - init) * (1f - q)
-                                        scaleX = scale
-                                        scaleY = scale
-                                        alpha = (1f - q).coerceIn(0f, 1f)
-                                        val blur = if (capsuleInfo.material) max(q, 0f) * ActionBlurPx else 0f
-                                        renderEffect = if (blur > 0f) BlurEffect(blur, blur, TileMode.Decal) else null
-                                    }
-                                }
-                            }
-                            .layerOverflowInner(outerOverflow),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CompositionLocalProvider(LocalMaterialOffscreenBase provides outerOffscreenBase) {
-                            instantOuterButton()
-                        }
-                    }
-                }
-            }
             if (outsideAction != null) {
                 if (actionShown) {
                     // Room for the shadow of a material action (CancelButton) around its layer.
@@ -458,6 +467,7 @@ fun SearchBar(
                     }
                     Box(
                         modifier = Modifier
+                            .zIndex(0f)
                             .onPlaced { geometry.actionSlotOrigin = it.positionInParent() }
                             .layout { measurable, constraints ->
                                 // The scale, fade and blur below render the button offscreen: its
@@ -476,23 +486,31 @@ fun SearchBar(
                                 val reach = buttonWidth + ActionStartGap.roundToPx()
                                 capsuleInfo.actionReachPx = reach
                                 val width = (reach * fraction).roundToInt()
+                                val currentOuterWidth = if (outerShown) {
+                                    (outerReachPx * (1f - progress.value)).roundToInt().coerceAtLeast(0)
+                                } else {
+                                    0
+                                }
                                 val rtl = layoutDirection == LayoutDirection.Rtl
                                 val direction = if (rtl) -1f else 1f
                                 // Slot-local bounds; the slot origin shifts them into the row.
-                                val buttonX = if (rtl) 0 else width - buttonWidth
+                                val buttonX = if (rtl) -currentOuterWidth else width + currentOuterWidth - buttonWidth
                                 geometry.actionLocalRect = Rect(
                                     left = buttonX.toFloat(),
                                     top = 0f,
                                     right = (buttonX + buttonWidth).toFloat(),
                                     bottom = buttonHeight.toFloat(),
                                 )
-                                geometry.actionSlotWidth = width
                                 layout(width, buttonHeight) {
-                                    placeable.placeRelativeWithLayer(width - buttonWidth - overflow, -overflow) {
+                                    placeable.placeRelativeWithLayer(width + currentOuterWidth - buttonWidth - overflow, -overflow) {
                                         if (expandMotion == null) {
                                             // COUISearchBar fun-button listener, the same frame
                                             // function both ways: scale, offset, alpha and blur.
-                                            val frame = searchBarActionFrame(progress.value, blurred = capsuleInfo.material)
+                                            val frame = searchBarActionFrame(
+                                                progress = progress.value,
+                                                blurred = capsuleInfo.material,
+                                                offsetPx = searchBarActionOffsetPx(capsuleInfo.actionReachPx, capsuleInfo.outerReachPx),
+                                            )
                                             scaleX = frame.scale
                                             scaleY = frame.scale
                                             translationX = direction * frame.translationPx
@@ -527,14 +545,53 @@ fun SearchBar(
                     }
                 }
             }
+            if (instantOuterButton != null && outerShown) {
+                val outerOverflow = COUIMaterialEffect.ShadowOverflow
+                Box(
+                    modifier = Modifier
+                        .zIndex(-1f)
+                        .layout { measurable, constraints ->
+                            val overflow = outerOverflow.roundToPx()
+                            val size = SearchBarDefaults.OuterButtonSize.roundToPx()
+                            val placeable = measurable.measure(Constraints.fixed(size + 2 * overflow, size + 2 * overflow))
+                            // measureBackground: the capsule spans from its normal width (beside
+                            // gap + outer button) to its edit width (beside gap + functional
+                            // button) on the state spring; this slot gives up the outer share.
+                            val width = (outerReachPx * (1f - progress.value)).roundToInt().coerceAtLeast(0)
+                            layout(width, size) {
+                                // layoutOuterButtonBackToNormal: sits at the end of the row so the
+                                // button keeps its normal-state place against the end edge.
+                                placeable.placeRelativeWithLayer(width - size - overflow, -overflow) {
+                                    // mOuterBtnSpringAnimation listener: alpha 1 - q, scale between
+                                    // 1 and the OliveLink 0.5 end/init scale, blurring 30px * q.
+                                    val q = outerProgress.value
+                                    val init = if (outerToEdit) OuterToEditEndScale else OuterToNormalInitScale
+                                    val scale = init + (1f - init) * (1f - q)
+                                    scaleX = scale
+                                    scaleY = scale
+                                    alpha = (1f - q).coerceIn(0f, 1f)
+                                    val blur = if (capsuleInfo.material) max(q, 0f) * ActionBlurPx else 0f
+                                    renderEffect = if (blur > 0f) BlurEffect(blur, blur, TileMode.Decal) else null
+                                }
+                            }
+                        }
+                        .layerOverflowInner(outerOverflow),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CompositionLocalProvider(LocalMaterialOffscreenBase provides outerOffscreenBase) {
+                        instantOuterButton()
+                    }
+                }
+            }
         }
 
         // The settings search results panel (mSearchResultSpringAnim): alpha p on a response 0.35
-        // spring in, response 0.1 out, no bounce.
+        // spring in, response 0.1 out, no bounce; paired with a matching vertical size transition
+        // so inline results do not snap the surrounding layout height.
         AnimatedVisibility(
             visible = expanded,
-            enter = fadeIn(ResultsEnterSpring),
-            exit = fadeOut(ResultsExitSpring),
+            enter = fadeIn(ResultsEnterSpring) + expandVertically(animationSpec = ResultsSizeSpring),
+            exit = fadeOut(ResultsExitSpring) + shrinkVertically(animationSpec = ResultsSizeSpring),
         ) {
             content()
         }
@@ -604,7 +661,11 @@ private fun DrawScope.drawSearchBarNeck(
     if (iconExpand == null) {
         if (progress <= 0f || progress >= 1f) return
         capsule = Rect(input.left, capsuleTop, input.right, capsuleBottom)
-        val frame = searchBarActionFrame(progress, blurred = true)
+        val frame = searchBarActionFrame(
+            progress = progress,
+            blurred = true,
+            offsetPx = searchBarActionOffsetPx(capsuleInfo.actionReachPx, capsuleInfo.outerReachPx),
+        )
         val direction = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
         button = action.scaledAround(frame.scale).translate(direction * frame.translationPx, 0f)
         alpha = frame.alpha
@@ -801,15 +862,15 @@ fun InputField(
 
     val actualLeadingIcon = leadingIcon ?: {
         // coui_search_view_icon: a 20dp glyph in couiColorSecondNeutral, swapped for
-        // coui_search_view_icon_disable (couiColorLabelTertiary) while disabled. The view is not
-        // important for accessibility. Expanding out of a toolbar icon (mAddToToolbarAtBehind) it
-        // sits 2dp from the capsule start instead of 4dp.
-        val startPadding = if (iconExpand == null) SearchBarDefaults.LeadingIconStartPadding else SearchBarDefaults.IconExpandLeadingIconStartPadding
-        Icon(
-            modifier = Modifier.padding(start = startPadding, end = SearchBarDefaults.LeadingIconEndPadding),
-            imageVector = COUIIcons.Basic.Search,
-            tint = if (enabled) colors.iconColor else colors.disabledIconColor,
-            contentDescription = null,
+        // coui_search_view_icon_disable (couiColorLabelTertiary) while disabled. Expanding out of a
+        // toolbar icon (mAddToToolbarAtBehind), the glyph sits 2dp from the capsule start and
+        // morphs smoothly from the toolbar IconButton's labelPrimary tint at progress 0 so the
+        // handoff never flashes grey.
+        SearchBarLeadingIcon(
+            enabled = enabled,
+            colors = colors,
+            iconExpand = iconExpand,
+            expandMotion = if (material && collapsePercent >= 1f) iconExpand else null,
         )
     }
 
@@ -1207,6 +1268,36 @@ private fun Modifier.searchBarEditFrame(capsuleInfo: SearchBarCapsuleInfo, overf
             layout(constraints.maxWidth, placeable.height) { placeable.placeRelative(0, 0) }
         }
     }
+
+/**
+ * The default leading search glyph of [InputField], isolated in its own scope so reading
+ * [expandMotion]'s progress only recomposes the icon while expanding out of a toolbar button.
+ */
+@Composable
+private fun SearchBarLeadingIcon(
+    enabled: Boolean,
+    colors: SearchBarColors,
+    iconExpand: SearchBarIconExpand?,
+    expandMotion: SearchBarIconExpand?,
+) {
+    val startPadding = if (iconExpand == null) {
+        SearchBarDefaults.LeadingIconStartPadding
+    } else {
+        SearchBarDefaults.IconExpandLeadingIconStartPadding
+    }
+    val toolbarTint = COUITheme.colorScheme.labelPrimary
+    val tint = when {
+        !enabled -> colors.disabledIconColor
+        expandMotion != null -> lerp(toolbarTint, colors.iconColor, expandMotion.progress().coerceIn(0f, 1f))
+        else -> colors.iconColor
+    }
+    Icon(
+        modifier = Modifier.padding(start = startPadding, end = SearchBarDefaults.LeadingIconEndPadding),
+        imageVector = COUIIcons.Basic.Search,
+        tint = tint,
+        contentDescription = null,
+    )
+}
 
 /** A 36dp slot for an inner button of the [InputField] (`coui_search_bar_inner_search_icon_size`). */
 @Composable
@@ -1800,19 +1891,26 @@ private val ResultsEnterSpring = TouchMotion.spring(response = 0.35f, bounce = 0
 /** `mSearchResultSpringForce` leaving the search (`animToNormal`): response 0.1, no bounce. */
 private val ResultsExitSpring = TouchMotion.spring(response = 0.1f, bounce = 0f, visibilityThreshold = 0.001f)
 
-/** COUI 17 `StateChangedToEditParamsHigh` / `StateChangedToNormalParamsHigh`: response 0.5, bounce 0.25. */
-internal val StateChangeSpring = TouchMotion.spring(response = 0.5f, bounce = 0.25f, visibilityThreshold = 0.001f)
+/** Critically damped size transition matching `ResultsEnterSpring` (response 0.35, no bounce). */
+private val ResultsSizeSpring = spring(
+    dampingRatio = 1f,
+    stiffness = (2f * PI.toFloat() / 0.35f).let { it * it },
+    visibilityThreshold = IntSize.VisibilityThreshold,
+)
 
-/** `StateChangedToEditParamsHigh` outer buttons: response 0.5, bounce 0.25. */
-private val OuterToEditSpring = TouchMotion.spring(response = 0.5f, bounce = 0.25f, visibilityThreshold = 0.001f)
+/** COUI 17 `olivelink.StateChangedToEditParamsHigh` / `StateChangedToNormalParamsHigh`: response 0.6, bounce 0.3. */
+internal val StateChangeSpring = TouchMotion.spring(response = 0.6f, bounce = 0.3f, visibilityThreshold = 0.001f)
 
-/** `StateChangedToNormalParamsHigh` outer buttons: response 0.4, bounce 0.3. */
-private val OuterToNormalSpring = TouchMotion.spring(response = 0.4f, bounce = 0.3f, visibilityThreshold = 0.001f)
+/** `olivelink.StateChangedToEditParamsHigh` outer buttons: response 0.6, bounce 0.3. */
+private val OuterToEditSpring = TouchMotion.spring(response = 0.6f, bounce = 0.3f, visibilityThreshold = 0.001f)
 
-/** `StateChangedToEditParamsHigh.outerButtonEndScale`: the outer buttons shrink to 0.8 as they go. */
-private val OuterToEditEndScale = 0.8f
+/** `olivelink.StateChangedToNormalParamsHigh` outer buttons: response 0.6, bounce 0.3. */
+private val OuterToNormalSpring = TouchMotion.spring(response = 0.6f, bounce = 0.3f, visibilityThreshold = 0.001f)
 
-/** `StateChangedToNormalParamsHigh.outerButtonInitScale`: the outer buttons grow back from 0.5. */
+/** `olivelink.StateChangedToEditParamsHigh.outerButtonEndScale`: the outer buttons shrink to 0.5 as they go. */
+private val OuterToEditEndScale = 0.5f
+
+/** `olivelink.StateChangedToNormalParamsHigh.outerButtonInitScale`: the outer buttons grow back from 0.5. */
 private val OuterToNormalInitScale = 0.5f
 
 /**
@@ -1859,16 +1957,28 @@ internal data class SearchBarActionFrame(
 )
 
 /** The [SearchBarActionFrame] at edit-state [progress]; [blurred] is `isBlurEnable()`. */
-internal fun searchBarActionFrame(progress: Float, blurred: Boolean): SearchBarActionFrame {
+internal fun searchBarActionFrame(
+    progress: Float,
+    blurred: Boolean,
+    offsetPx: Float = ActionOffsetPx,
+): SearchBarActionFrame {
     val clamped = progress.coerceIn(0f, 1f)
     return SearchBarActionFrame(
         scale = ActionInitScale + (1f - ActionInitScale) * progress,
-        translationPx = ActionOffsetPx * (1f - progress),
+        translationPx = offsetPx * (1f - progress),
         alpha = if (blurred) remapAlphaProgress(clamped, ActionAlphaRemapProgress) else clamped,
         textAlpha = if (blurred) clamped else 1f,
         blurPx = if (blurred) max(1f - progress, 0f) * ActionBlurPx else 0f,
     )
 }
+
+/**
+ * `COUISearchBar.mFunctionalButtonOffsetX` (`handleStateChangedAnimation`): the background's
+ * animated end edge (`max(maxWidth, minWidth) + 20px`) minus the functional button's end edge.
+ * Without an outer button this is `+20px`; with one it turns negative so the action retracts
+ * behind the capsule instead of overlapping the outer button.
+ */
+internal fun searchBarActionOffsetPx(actionReachPx: Int, outerReachPx: Int): Float = ActionOffsetPx - min(actionReachPx, outerReachPx)
 
 /** `COUISearchBar.remapAlphaProgress`: `p / limit` below [limit], 1 from there on. */
 private fun remapAlphaProgress(progress: Float, limit: Float): Float = if (progress < limit && limit > 0f) progress / limit else 1f
